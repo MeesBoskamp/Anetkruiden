@@ -34,4 +34,4 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
-export const PRODUCT_IMAGES_BUCKET = "product-images";
+export const PRODUCT_IMAGES_BUCKET = "anet-product-images";
