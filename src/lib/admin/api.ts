@@ -231,20 +231,55 @@ export async function uploadProductImage(file: File): Promise<string> {
   return supabase.storage.from(PRODUCT_IMAGES_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
-async function shrinkImage(file: File, maxSize: number): Promise<Blob> {
-  if (!file.type.startsWith("image/")) throw new Error("Dit bestand is geen afbeelding.");
+/** HEIC/HEIF (iPhone-foto's). Sommige browsers geven geen type mee, dus ook op extensie. */
+function isHeic(file: File) {
+  return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+}
+
+/** Zet een HEIC-foto in de browser om naar JPG (de bibliotheek wordt alleen dan geladen). */
+async function heicToJpeg(file: File): Promise<Blob> {
+  try {
+    const { default: heic2any } = await import("heic2any");
+    const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+    const blob = Array.isArray(out) ? out[0] : out;
+    if (!blob) throw new Error("leeg resultaat");
+    return blob;
+  } catch {
+    throw new Error(
+      "Deze iPhone-foto (HEIC) kon niet worden omgezet. Probeer hem als JPG op te slaan of te delen.",
+    );
+  }
+}
+
+async function shrinkImage(input: File, maxSize: number): Promise<Blob> {
+  let file: Blob = input;
+  if (isHeic(input)) {
+    // Safari kan HEIC zelf lezen; andere browsers niet. Probeer eerst direct, anders omzetten.
+    try {
+      await createImageBitmap(input);
+    } catch {
+      file = await heicToJpeg(input);
+    }
+  } else if (!input.type.startsWith("image/")) {
+    throw new Error("Dit bestand is geen afbeelding.");
+  }
+  // HEIC altijd naar JPG laten omzetten: de opslag accepteert alleen JPG, PNG en WebP.
+  const mustConvert = !["image/jpeg", "image/png", "image/webp"].includes(file.type);
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size < 1_500_000) return file;
+    if (scale === 1 && file.size < 1_500_000 && !mustConvert) return file;
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const type = file.type === "image/png" ? "image/png" : "image/jpeg";
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+    if (!blob && mustConvert) throw new Error("Deze foto kon niet worden omgezet naar JPG.");
     return blob ?? file;
-  } catch {
+  } catch (err) {
+    if (mustConvert)
+      throw err instanceof Error ? err : new Error("Deze foto kon niet worden omgezet.");
     return file;
   }
 }

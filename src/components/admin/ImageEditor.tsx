@@ -122,14 +122,16 @@ export function ImageEditor({
           >
             <ImagePlus className="size-6" />
             {uploading > 0 ? `Uploaden… (${uploading})` : "Foto's toevoegen"}
-            <span className="text-xs">JPG, PNG of WebP. Klik of sleep hierheen.</span>
+            <span className="text-xs">
+              JPG, PNG, WebP of HEIC (iPhone). Klik of sleep hierheen.
+            </span>
           </button>
         </li>
       </ul>
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
         multiple
         className="hidden"
         onChange={(e) => upload(e.target.files)}
