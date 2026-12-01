@@ -145,7 +145,7 @@ function Producten() {
                   </p>
                   {p.images.length === 0 && (
                     <p className="text-xs font-medium text-brand-deep">
-                      Nog geen foto: kan niet online
+                      Nog geen foto: de shop toont een tijdelijke illustratie
                     </p>
                   )}
                 </div>
@@ -158,7 +158,7 @@ function Producten() {
                   <span className="w-16">{p.is_visible ? "Online" : "Verborgen"}</span>
                   <Switch
                     checked={p.is_visible}
-                    disabled={visibility.isPending || (!p.is_visible && p.images.length === 0)}
+                    disabled={visibility.isPending}
                     onCheckedChange={(visible) => visibility.mutate({ id: p.id, visible })}
                     aria-label={`${p.name} op de website tonen`}
                   />

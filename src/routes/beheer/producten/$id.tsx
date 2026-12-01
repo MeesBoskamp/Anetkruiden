@@ -163,7 +163,6 @@ function validate(f: Form): { errors: Errors; input?: Omit<ProductInput, "sort_o
   const stock = Number(f.stock);
   if (f.stock.trim() === "" || !Number.isInteger(stock) || stock < 0)
     errors.stock = "Vul een aantal in (0 of meer).";
-  if (f.images.length === 0) errors.images = "Voeg minimaal één foto toe.";
   const compare = f.compare_at.trim() ? parseEuro(f.compare_at) : null;
   if (f.compare_at.trim() && (!compare || (price && compare <= price)))
     errors.compare_at = "De van-prijs moet hoger zijn dan de prijs.";
@@ -426,9 +425,8 @@ function ProductEditor({ product }: { product: DbProduct | null }) {
             <div className="mt-6" id="f-images">
               <Field
                 label="Foto's"
-                required
                 error={errors.images}
-                hint="De eerste foto is de hoofdfoto in de shop."
+                hint="De eerste foto is de hoofdfoto in de shop. Zonder foto toont de shop een tijdelijke illustratie."
               >
                 <ImageEditor
                   value={form.images}
