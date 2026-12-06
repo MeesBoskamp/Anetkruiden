@@ -28,7 +28,7 @@ function Terms() {
       <h2>1. Aanbod en prijzen</h2>
       <p>
         Alle prijzen zijn in euro&apos;s en inclusief btw. De verzendkosten zie je voordat je
-        bestelt.
+        bestelt. Vanaf €30 is verzending binnen Nederland gratis.
       </p>
       <h2>2. Bestelling en betaling</h2>
       <p>
@@ -44,8 +44,9 @@ function Terms() {
       <p>
         Je hebt 14 dagen bedenktijd, gerekend vanaf de dag dat je je bestelling ontvangt. Meld het
         via de contactpagina als je van je aankoop afziet en stuur het product daarna binnen 14
-        dagen terug. Ik betaal het aankoopbedrag, inclusief de standaard verzendkosten, binnen 14
-        dagen na je melding terug. Ik mag daarmee wachten tot ik het product terug heb ontvangen.
+        dagen terug. De kosten voor het terugsturen zijn voor jou. Ik betaal het aankoopbedrag,
+        inclusief de standaard verzendkosten, binnen 14 dagen na je melding terug. Ik mag daarmee
+        wachten tot ik het product terug heb ontvangen.
       </p>
       <h2>5. Klachten</h2>
       <p>

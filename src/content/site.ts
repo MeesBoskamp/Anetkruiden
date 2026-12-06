@@ -8,7 +8,7 @@ import type { Text } from "@/lib/i18n";
 export const site = {
   name: "ANET",
   domain: "anetkruiden.nl",
-  email: "",
+  email: "", // wordt info@anetkruiden.nl zodra dat adres bestaat
   phone: "",
   address: "",
   kvk: "",
@@ -21,5 +21,8 @@ export const announcements: Text[] = [
     nl: "Kruiden uit eigen tuin in het Naardermeer",
     en: "Herbs from my own garden in the Naardermeer",
   },
-  { nl: "Ik verzend binnen Nederland", en: "I ship within the Netherlands" },
+  {
+    nl: "Gratis verzending binnen Nederland vanaf €30",
+    en: "Free shipping within the Netherlands from €30",
+  },
 ];

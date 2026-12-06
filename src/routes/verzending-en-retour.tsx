@@ -31,7 +31,10 @@ function Shipping() {
         <li>
           Ik pak en verstuur elke bestelling zelf, zo snel mogelijk nadat je betaling binnen is.
         </li>
-        <li>De verzendkosten zie je in de winkelmand en bij het afrekenen, voordat je bestelt.</li>
+        <li>
+          Vanaf €30 verstuur ik je bestelling gratis. Daaronder zie je de verzendkosten in de
+          winkelmand en bij het afrekenen, voordat je bestelt.
+        </li>
       </ul>
 
       <h2>Retourneren</h2>
@@ -42,7 +45,8 @@ function Shipping() {
       <ul>
         <li>Meld je retour eerst via de contactpagina.</li>
         <li>
-          Stuur het product daarna binnen 14 dagen terug, ongebruikt en in de originele verpakking.
+          Stuur het product daarna binnen 14 dagen terug. Ook een geopend zakje mag je terugsturen.
+          De kosten voor het terugsturen zijn voor jou.
         </li>
         <li>
           Ik betaal het aankoopbedrag, inclusief de standaard verzendkosten, binnen 14 dagen na je
