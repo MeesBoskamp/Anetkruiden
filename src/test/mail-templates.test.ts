@@ -6,7 +6,7 @@ import {
   trackingLink,
   type MailContext,
   type MailOrder,
-} from "../../supabase/functions/_shared/anet-mail-templates";
+} from "../../supabase/functions/anet-mail/anet-mail-templates";
 
 const order: MailOrder = {
   id: "00000000-0000-0000-0000-000000000001",

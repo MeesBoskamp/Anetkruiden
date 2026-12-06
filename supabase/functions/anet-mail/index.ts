@@ -4,7 +4,7 @@
 // Geheimen (Supabase-secrets, nooit in de code): BREVO_API_KEY.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-import { buildMail, type MailKind, type MailOrder } from "../_shared/anet-mail-templates.ts";
+import { buildMail, type MailKind, type MailOrder } from "./anet-mail-templates.ts";
 
 const CUSTOMER_KINDS: MailKind[] = [
   "bestelling_ontvangen",
