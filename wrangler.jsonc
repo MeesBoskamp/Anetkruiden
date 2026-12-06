@@ -7,6 +7,8 @@
   // Logboek in het Cloudflare-dashboard (Workers > anetkruiden > Logs): serverfouten en
   // browserfouten van bezoekers (via /api/fout).
   "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Nodig voor de preview-builds van andere branches dan main (npx wrangler preview).
+  "previews": {},
   "routes": [
     { "pattern": "anetkruiden.nl", "custom_domain": true },
     { "pattern": "www.anetkruiden.nl", "custom_domain": true }
