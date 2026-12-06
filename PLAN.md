@@ -239,6 +239,7 @@ Sfeer: natuurlijk, vers, ambachtelijk, eerlijk.
 | 2026-10-17 | Blog wordt beheerd vanuit dezelfde admin als de orders (blogbeheer, concept/publiceren); gebouwd in fase 5 | Ondernemer wil zelf posts kunnen plaatsen |
 | 2026-12-06 | Tot Mollie: betalen met één open Tikkie (QR-code) of overboeking met kenmerk; handmatig afvinken. Klant kan bij Tikkie geen kenmerk invullen, dus koppelen op naam (optioneel veld "naam op bankrekening") en bedrag | Snel live voor de kerst |
 | 2026-12-06 | Site mag in Google: `noindex` weg, SEO-basis staat (titels, beschrijvingen, canonical, sitemap, structured data). Geen hreflang: NL en EN delen dezelfde URL (taalkeuze in de browser), dus Google indexeert de Nederlandse versie | Gevonden worden in Google |
+| 2026-12-06 | Voorbeeldteksten weg: FAQ, verzending/retour, algemene voorwaarden en privacy ingevuld met bekende feiten (Tikkie/overboeking, alleen NL, wettelijke bedenktijd); lege bedrijfsgegevens worden verborgen i.p.v. [haken]. SEO-titel en -omschrijving per product in de database | Live site zonder placeholders |
 | 2026-10-17 | Aanvullende pagina's 9 t/m 15 (FAQ, Verzending en retour, Juridisch, Blog, Reviews, 404, Bestelling volgen) opgenomen in de scope | Akkoord van de ondernemer |
 
 ## 12. Logboek

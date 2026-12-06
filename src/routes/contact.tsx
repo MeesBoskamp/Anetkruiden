@@ -17,7 +17,15 @@ export const Route = createFileRoute("/contact")({
 
 function Contact() {
   const tr = useTr();
-  const emailIsReal = !site.email.startsWith("[");
+  const rows = [
+    {
+      label: "E-mail",
+      value: site.email ? <a href={`mailto:${site.email}`}>{site.email}</a> : null,
+    },
+    { label: tr({ nl: "Telefoon", en: "Phone" }), value: site.phone || null },
+    { label: tr({ nl: "Adres", en: "Address" }), value: site.address || null },
+    { label: "KvK", value: site.kvk || null },
+  ].filter((r) => r.value);
   return (
     <PageShell
       title="Contact"
@@ -26,32 +34,23 @@ function Contact() {
         en: "A question about a product or your order? Send me a message.",
       })}
     >
-      <dl className="grid gap-8 sm:grid-cols-2">
-        <div>
-          <dt className="square-mark text-sm font-medium">E-mail</dt>
-          <dd className="mt-2">
-            {emailIsReal ? <a href={`mailto:${site.email}`}>{site.email}</a> : site.email}
-          </dd>
-        </div>
-        <div>
-          <dt className="square-mark text-sm font-medium">{tr({ nl: "Telefoon", en: "Phone" })}</dt>
-          <dd className="mt-2">{site.phone}</dd>
-        </div>
-        <div>
-          <dt className="square-mark text-sm font-medium">{tr({ nl: "Adres", en: "Address" })}</dt>
-          <dd className="mt-2">{site.address}</dd>
-        </div>
-        <div>
-          <dt className="square-mark text-sm font-medium">KvK</dt>
-          <dd className="mt-2">{site.kvk}</dd>
-        </div>
-      </dl>
-      <p className="text-muted-foreground">
-        {tr({
-          nl: "Een contactformulier volgt zodra de koppeling met e-mail klaar is.",
-          en: "A contact form will follow once the email connection is ready.",
-        })}
-      </p>
+      {rows.length > 0 ? (
+        <dl className="grid gap-8 sm:grid-cols-2">
+          {rows.map((r) => (
+            <div key={r.label}>
+              <dt className="square-mark text-sm font-medium">{r.label}</dt>
+              <dd className="mt-2">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p>
+          {tr({
+            nl: "Mijn contactgegevens staan hier binnenkort.",
+            en: "My contact details will be listed here soon.",
+          })}
+        </p>
+      )}
     </PageShell>
   );
 }

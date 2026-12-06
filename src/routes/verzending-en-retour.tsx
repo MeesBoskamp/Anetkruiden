@@ -24,24 +24,30 @@ function Shipping() {
         nl: "Wat je mag verwachten na je bestelling.",
         en: "What to expect after you order.",
       })}
-      draft
     >
       <h2>Verzending</h2>
       <ul>
         <li>Ik verzend voorlopig alleen binnen Nederland.</li>
-        <li>Ik pak en verstuur elke bestelling zelf. [Verzendtijd en vervoerder invullen.]</li>
-        <li>Verzendkosten: [bedrag invullen]. Gratis verzending vanaf [bedrag invullen].</li>
+        <li>
+          Ik pak en verstuur elke bestelling zelf, zo snel mogelijk nadat je betaling binnen is.
+        </li>
+        <li>De verzendkosten zie je in de winkelmand en bij het afrekenen, voordat je bestelt.</li>
       </ul>
 
       <h2>Retourneren</h2>
       <p>
-        Bij een bestelling op afstand heb je in principe 14 dagen bedenktijd. [Laten controleren
-        welke uitzonderingen voor voedingsproducten gelden en hoe retourneren precies werkt.]
+        Je hebt 14 dagen bedenktijd, gerekend vanaf de dag dat je je bestelling ontvangt. Binnen die
+        tijd kun je zonder opgave van redenen van je aankoop afzien.
       </p>
       <ul>
         <li>Meld je retour eerst via de contactpagina.</li>
-        <li>[Wie betaalt de retourkosten? Invullen.]</li>
-        <li>[Binnen hoeveel dagen volgt de terugbetaling? Invullen.]</li>
+        <li>
+          Stuur het product daarna binnen 14 dagen terug, ongebruikt en in de originele verpakking.
+        </li>
+        <li>
+          Ik betaal het aankoopbedrag, inclusief de standaard verzendkosten, binnen 14 dagen na je
+          melding terug. Ik mag daarmee wachten tot ik het product terug heb ontvangen.
+        </li>
       </ul>
 
       <h2>Beschadigd of verkeerd ontvangen?</h2>

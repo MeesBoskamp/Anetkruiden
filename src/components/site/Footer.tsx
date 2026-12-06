@@ -84,9 +84,16 @@ export function Footer() {
               </li>
             ))}
           </ul>
-          <p className="mt-6 text-xs text-white/50">
-            KvK {site.kvk} · {tr({ nl: "btw", en: "VAT" })} {site.vat}
-          </p>
+          {(site.kvk || site.vat) && (
+            <p className="mt-6 text-xs text-white/50">
+              {[
+                site.kvk && `KvK ${site.kvk}`,
+                site.vat && `${tr({ nl: "btw", en: "VAT" })} ${site.vat}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
         </nav>
       </div>
       <div className="border-t border-white/10">

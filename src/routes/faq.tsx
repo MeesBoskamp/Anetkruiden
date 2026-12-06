@@ -25,7 +25,8 @@ const items: { q: Text; a: Text }[] = [
   {
     q: { nl: "Hoe bestel ik?", en: "How do I order?" },
     a: {
-      nl: "Kies je producten, doe ze in de winkelmand en reken af. [Betaalmethoden invullen zodra de koppeling live is.]",
+      nl: "Kies je producten, doe ze in de winkelmand en reken af. Na je bestelling zie je hoe je betaalt: met een Tikkie of via een bankoverschrijving.",
+      en: "Choose your products, add them to the cart and check out. After ordering you will see how to pay: with a Tikkie or by bank transfer.",
     },
   },
   {
@@ -34,7 +35,10 @@ const items: { q: Text; a: Text }[] = [
   },
   {
     q: { nl: "Hoe snel wordt mijn bestelling verzonden?", en: "How quickly is my order shipped?" },
-    a: { nl: "[Verzendtijd invullen.] Ik pak en verstuur elke bestelling zelf." },
+    a: {
+      nl: "Ik pak en verstuur elke bestelling zelf, zo snel mogelijk nadat je betaling binnen is.",
+      en: "I pack and ship every order myself, as soon as possible after your payment has arrived.",
+    },
   },
   {
     q: { nl: "Hoe bewaar ik de producten?", en: "How should I store the products?" },
@@ -59,7 +63,6 @@ function Faq() {
         nl: "Antwoorden op de meest gestelde vragen.",
         en: "Answers to the most common questions.",
       })}
-      draft
     >
       <Accordion type="single" collapsible>
         {items.map((item, i) => (
