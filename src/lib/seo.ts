@@ -106,35 +106,60 @@ export const websiteJsonLd = {
 };
 
 /** Openbare pagina's met vaste URL, voor de sitemap. */
-export const STATIC_PAGES: { path: string; priority: string; changefreq: string }[] = [
-  { path: "/", priority: "1.0", changefreq: "weekly" },
-  { path: "/shop", priority: "0.9", changefreq: "weekly" },
-  { path: "/over-ons", priority: "0.7", changefreq: "monthly" },
-  { path: "/faq", priority: "0.5", changefreq: "monthly" },
-  { path: "/contact", priority: "0.5", changefreq: "yearly" },
-  { path: "/verzending-en-retour", priority: "0.4", changefreq: "yearly" },
-  { path: "/algemene-voorwaarden", priority: "0.2", changefreq: "yearly" },
-  { path: "/privacy", priority: "0.2", changefreq: "yearly" },
+export const STATIC_PAGES = [
+  "/",
+  "/shop",
+  "/over-ons",
+  "/faq",
+  "/contact",
+  "/verzending-en-retour",
+  "/algemene-voorwaarden",
+  "/privacy",
 ];
 
 const xmlEscape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** Bouwt sitemap.xml uit de vaste pagina's en de productslugs. */
-export function buildSitemap(products: { slug: string }[]): string {
-  const entries = [
-    ...STATIC_PAGES,
-    ...products.map((p) => ({
-      path: `/producten/${encodeURIComponent(p.slug)}`,
-      priority: "0.8",
-      changefreq: "weekly",
-    })),
-  ];
-  const urls = entries
-    .map(
-      (e) =>
-        `  <url>\n    <loc>${xmlEscape(absoluteUrl(e.path))}</loc>\n    <changefreq>${e.changefreq}</changefreq>\n    <priority>${e.priority}</priority>\n  </url>`,
-    )
-    .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+type SitemapProduct = {
+  slug: string;
+  name: { nl: string };
+  updatedAt?: string | undefined;
+  images?: { src: string }[] | undefined;
+};
+
+/**
+ * Bouwt sitemap.xml: vaste pagina's plus producten, met de wijzigingsdatum (lastmod) en de
+ * productfoto's (voor Google Afbeeldingen). Google negeert priority en changefreq, die laten we weg.
+ */
+export function buildSitemap(products: SitemapProduct[]): string {
+  const dates = products
+    .map((p) => p.updatedAt)
+    .filter((d): d is string => !!d)
+    .sort();
+  const newest = dates.length ? dates[dates.length - 1]!.slice(0, 10) : undefined;
+  const entry = (loc: string, lastmod?: string, images: string[] = []) =>
+    [
+      "  <url>",
+      `    <loc>${xmlEscape(absoluteUrl(loc))}</loc>`,
+      ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
+      ...images.map(
+        (src) =>
+          `    <image:image><image:loc>${xmlEscape(absoluteUrl(src))}</image:loc></image:image>`,
+      ),
+      "  </url>",
+    ].join("\n");
+  const urls = [
+    // Home en shop tonen de producten, dus die veranderen mee met het nieuwste product.
+    ...STATIC_PAGES.map((path) =>
+      entry(path, path === "/" || path === "/shop" ? newest : undefined),
+    ),
+    ...products.map((p) =>
+      entry(
+        `/producten/${encodeURIComponent(p.slug)}`,
+        p.updatedAt?.slice(0, 10),
+        (p.images ?? []).map((im) => im.src),
+      ),
+    ),
+  ].join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 }

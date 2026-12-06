@@ -94,9 +94,6 @@ export function Footer() {
           <p>
             © {year} <Brand />
           </p>
-          <Link to="/beheer" className="hover:text-white">
-            {tr({ nl: "Inloggen beheer", en: "Admin login" })}
-          </Link>
         </div>
       </div>
     </footer>

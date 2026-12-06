@@ -55,8 +55,20 @@ export default {
     }
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const response = await normalizeCatastrophicSsrResponse(
+        await handler.fetch(request, env, ctx),
+      );
+      // Beheer, afrekenen en bestelstatus nooit in zoekmachines, ook niet via een gedeelde link.
+      if (/^\/(beheer|afrekenen|bestelling)(\/|$)/.test(url.pathname)) {
+        const headers = new Headers(response.headers);
+        headers.set("x-robots-tag", "noindex, nofollow");
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
+      return response;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

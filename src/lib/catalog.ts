@@ -119,6 +119,7 @@ export function fromDb(row: DbProduct, index = 0): Product {
       .map((f) => ({ q: { nl: f.q }, a: { nl: f.a } })),
     seoTitle: filled(row.seo_title) ? row.seo_title : undefined,
     seoDescription: filled(row.seo_description) ? row.seo_description : undefined,
+    updatedAt: row.updated_at,
   };
 }
 

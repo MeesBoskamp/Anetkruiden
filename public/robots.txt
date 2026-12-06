@@ -1,8 +1,5 @@
 # ANET (anetkruiden.nl)
 User-agent: *
 Allow: /
-Disallow: /beheer
-Disallow: /afrekenen
-Disallow: /bestelling/
 
 Sitemap: https://anetkruiden.nl/sitemap.xml

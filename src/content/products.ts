@@ -49,6 +49,8 @@ export type Product = {
   faq: { q: Text; a: Text }[];
   seoTitle?: string | undefined;
   seoDescription?: string | undefined;
+  /** Laatst gewijzigd in het beheer (ISO-datum), voor de sitemap. */
+  updatedAt?: string | undefined;
 };
 
 const TODO: Text = { nl: "[nog invullen]", en: "[to be filled in]" };
