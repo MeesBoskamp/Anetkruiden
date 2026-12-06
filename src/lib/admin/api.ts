@@ -1,4 +1,5 @@
 import type { DbProduct } from "@/lib/catalog";
+import type { ShopSettings } from "@/lib/shop";
 import { getSupabase, PRODUCT_IMAGES_BUCKET } from "@/lib/supabase";
 
 /* ─────────────────────────────── Bestellingen ─────────────────────────────── */
@@ -14,7 +15,7 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
-  aangemaakt: "Aangemaakt",
+  aangemaakt: "Wacht op betaling",
   betaald: "Betaald",
   in_behandeling: "In behandeling",
   klaar_voor_verzending: "Klaar voor verzending",
@@ -67,6 +68,8 @@ export type Order = {
   total_cents: number;
   payment_provider: string | null;
   payment_id: string | null;
+  /** Naam op de bankrekening als die anders is (ingevuld bij het afrekenen). */
+  payer_name?: string | null;
   paid_at: string | null;
   shipped_at: string | null;
   track_and_trace: string | null;
@@ -128,7 +131,7 @@ export async function getOrder(id: string) {
 
 export async function updateOrder(
   id: string,
-  patch: Partial<Pick<Order, "status" | "track_and_trace" | "admin_note">>,
+  patch: Partial<Pick<Order, "status" | "track_and_trace" | "admin_note" | "payment_provider">>,
 ) {
   const { error } = await db().from("anet_orders").update(patch).eq("id", id);
   if (error) throw error;
@@ -282,6 +285,20 @@ async function shrinkImage(input: File, maxSize: number): Promise<Blob> {
       throw err instanceof Error ? err : new Error("Deze foto kon niet worden omgezet.");
     return file;
   }
+}
+
+/** Na zoveel dagen zonder betaling vraagt een bestelling om actie (herinneren of annuleren). */
+export const UNPAID_DAYS = 3;
+
+export function daysSince(iso: string, now = Date.now()) {
+  return Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+}
+
+/* ─────────────────────────────── Instellingen ─────────────────────────────── */
+
+export async function saveShopSettings(patch: Partial<ShopSettings>) {
+  const { error } = await db().from("anet_settings").update(patch).eq("id", 1);
+  if (error) throw error;
 }
 
 /* ────────────────────────────────── Hulp ─────────────────────────────────── */

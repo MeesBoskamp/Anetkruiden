@@ -13,12 +13,14 @@ import {
   StatusBadge,
 } from "@/components/admin/ui";
 import {
+  daysSince,
   errorMessage,
   formatDateTime,
   listOrders,
   ORDER_STATUSES,
   STATUS_LABEL,
   TO_SHIP,
+  UNPAID_DAYS,
   type OrderStatus,
 } from "@/lib/admin/api";
 import { formatPrice } from "@/lib/format";
@@ -57,12 +59,15 @@ function Bestellingen() {
       if (!q) return true;
       return [
         String(o.order_number),
+        `anet-${o.order_number}`,
+        (o.total_cents / 100).toFixed(2).replace(".", ","),
         o.first_name,
         o.last_name,
         `${o.first_name} ${o.last_name}`,
         o.email,
         o.city,
         o.postal_code,
+        o.payer_name ?? "",
       ].some((v) => v.toLowerCase().includes(q));
     });
   }, [orders.data, filter, search, showTests]);
@@ -118,7 +123,7 @@ function Bestellingen() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Zoek op naam, e-mail, plaats of nummer"
+            placeholder="Zoek op naam, e-mail, plaats, nummer of bedrag"
             aria-label="Zoeken"
             className={`${inputClass} pl-9`}
           />
@@ -192,6 +197,11 @@ function Bestellingen() {
                     <td className="px-4 py-3 text-right">{formatPrice(o.total_cents)}</td>
                     <td className="px-4 py-3">
                       <StatusBadge status={o.status} />
+                      {o.status === "aangemaakt" && daysSince(o.created_at) >= UNPAID_DAYS && (
+                        <span className="mt-1 block text-xs font-semibold text-destructive">
+                          {daysSince(o.created_at)} dagen open
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

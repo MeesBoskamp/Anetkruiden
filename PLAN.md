@@ -140,9 +140,10 @@ Beslissing: [ ] Lovable [x] Cloudflare, reden: volledige controle en snelle CDN;
 **Klaar als:** alle producten zijn uit de database zichtbaar met varianten en prijzen.
 
 ### Fase 4: Winkelmand en betaling
-- [ ] Winkelmand (lokaal opgeslagen, aanpasbaar)
-- [ ] Checkout: adres, verzendmethode en -kosten, btw correct
-- [ ] Betaalintegratie (Mollie of Stripe) via edge function; webhook zet order op "betaald"
+- [x] Winkelmand (lokaal opgeslagen, aanpasbaar; max. 5 per product)
+- [x] Checkout (`/afrekenen`): adres, verzendkosten uit Beheer > Instellingen, prijzen server-side (`anet_place_order`)
+- [x] Tijdelijke betaling (kerst 2026): één Tikkie met open bedrag + QR-code op de bedankpagina (`/bestelling/<code>`), plus overboeken met kenmerk ANET-<bestelnummer>; beheerder zet handmatig op betaald. Schakelaar "Bestellen aanzetten" in Beheer > Instellingen
+- [ ] Betaalintegratie (Mollie) via edge function; webhook zet order op "betaald" (uitgesteld)
 - [ ] Orderbevestigingsmail naar klant en melding naar ondernemer
 - [ ] Testmodus doorlopen: gelukte betaling, mislukte betaling, geannuleerde betaling
 **Belangrijk:** prijzen altijd server-side herberekenen; nooit het bedrag uit de browser vertrouwen.
@@ -235,6 +236,7 @@ Sfeer: natuurlijk, vers, ambachtelijk, eerlijk.
 | 2026-10-17 | Hosting: Cloudflare (niet Lovable-hosting); bij de domeinaanbieder alleen het domein kopen (hostingpakket "Geen") | Keuze van de ondernemer |
 | 2026-10-17 | MVP: blog en productteksten alleen in het Nederlands; interface wel NL + EN | Minder werk bij de start |
 | 2026-10-17 | Blog wordt beheerd vanuit dezelfde admin als de orders (blogbeheer, concept/publiceren); gebouwd in fase 5 | Ondernemer wil zelf posts kunnen plaatsen |
+| 2026-12-06 | Tot Mollie: betalen met één open Tikkie (QR-code) of overboeking met kenmerk; handmatig afvinken. Klant kan bij Tikkie geen kenmerk invullen, dus koppelen op naam (optioneel veld "naam op bankrekening") en bedrag | Snel live voor de kerst |
 | 2026-10-17 | Aanvullende pagina's 9 t/m 15 (FAQ, Verzending en retour, Juridisch, Blog, Reviews, 404, Bestelling volgen) opgenomen in de scope | Akkoord van de ondernemer |
 
 ## 12. Logboek

@@ -24,6 +24,9 @@ describe("Pagina's", () => {
     "/beheer/voorraad",
     "/beheer/producten",
     "/beheer/producten/nieuw",
+    "/beheer/instellingen",
+    "/afrekenen",
+    "/bestelling/00000000-0000-0000-0000-000000000000",
     ...products.map((p) => `/producten/${p.slug}`),
   ];
 

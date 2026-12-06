@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { findProduct, maxOrderable, useCatalog } from "@/lib/catalog";
+import { MAX_PER_PRODUCT } from "@/lib/shop";
 
 type CartItem = { slug: string; qty: number };
 
@@ -27,7 +28,7 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = "anetkruiden-cart-v1";
-const MAX_QTY = 20;
+const MAX_QTY = MAX_PER_PRODUCT;
 
 function sanitize(raw: unknown): CartItem[] {
   if (!Array.isArray(raw)) return [];

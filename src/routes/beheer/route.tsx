@@ -20,6 +20,7 @@ const nav = [
   { to: "/beheer/bestellingen", label: "Bestellingen", exact: false },
   { to: "/beheer/voorraad", label: "Voorraad", exact: false },
   { to: "/beheer/producten", label: "Producten", exact: false },
+  { to: "/beheer/instellingen", label: "Instellingen", exact: false },
 ] as const;
 
 function BeheerLayout() {

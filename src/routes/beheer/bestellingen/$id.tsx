@@ -35,6 +35,7 @@ import {
   type OrderStatus,
 } from "@/lib/admin/api";
 import { formatPrice } from "@/lib/format";
+import { paymentReference } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/beheer/bestellingen/$id")({
@@ -389,7 +390,47 @@ function BestellingDetail() {
 
           {/* Betaling */}
           <Panel title="Betaling">
+            {order.status === "aangemaakt" && (
+              <div className="mb-5 space-y-2 border-b border-border pb-5">
+                <p className="text-sm">
+                  Zie je een betaling van <strong>{formatPrice(order.total_cents)}</strong> van{" "}
+                  <strong>{order.payer_name ?? `${order.first_name} ${order.last_name}`}</strong> of
+                  met kenmerk <strong>{paymentReference(order.order_number)}</strong>? Vink hem dan
+                  af:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={adminBtn.primary}
+                    disabled={update.isPending}
+                    onClick={() => update.mutate({ status: "betaald", payment_provider: "tikkie" })}
+                  >
+                    Betaald via Tikkie
+                  </button>
+                  <button
+                    type="button"
+                    className={adminBtn.secondary}
+                    disabled={update.isPending}
+                    onClick={() =>
+                      update.mutate({ status: "betaald", payment_provider: "overboeking" })
+                    }
+                  >
+                    Betaald via overboeking
+                  </button>
+                </div>
+              </div>
+            )}
             <dl className="space-y-3 text-sm">
+              {order.payer_name && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">Naam op bankrekening</dt>
+                  <dd>{order.payer_name}</dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted-foreground">Betalingskenmerk</dt>
+                <dd className="font-mono text-xs">{paymentReference(order.order_number)}</dd>
+              </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Betaald op</dt>
                 <dd>{order.paid_at ? formatDateTime(order.paid_at) : "Nog niet betaald"}</dd>
@@ -402,7 +443,7 @@ function BestellingDetail() {
               )}
               {order.payment_id && (
                 <div className="flex justify-between gap-4">
-                  <dt className="text-muted-foreground">Betalingskenmerk</dt>
+                  <dt className="text-muted-foreground">Betaal-id</dt>
                   <dd className="font-mono text-xs">{order.payment_id}</dd>
                 </div>
               )}
@@ -432,7 +473,7 @@ function BestellingDetail() {
           <AlertDialogTitle>Bestelling annuleren?</AlertDialogTitle>
           <AlertDialogDescription>
             De producten gaan terug in de voorraad. Een eventuele terugbetaling regel je apart
-            (bijv. in Mollie). Je kunt de bestelling later heropenen.
+            (bijv. via Tikkie of een overboeking). Je kunt de bestelling later heropenen.
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-none">Terug</AlertDialogCancel>

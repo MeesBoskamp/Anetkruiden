@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AfrekenenRouteImport } from './routes/afrekenen'
 import { Route as AlgemeneVoorwaardenRouteImport } from './routes/algemene-voorwaarden'
 import { Route as BeheerRouteRouteImport } from './routes/beheer/route'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -19,8 +20,10 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as VerzendingEnRetourRouteImport } from './routes/verzending-en-retour'
 import { Route as BeheerIndexRouteImport } from './routes/beheer/index'
+import { Route as BeheerInstellingenRouteImport } from './routes/beheer/instellingen'
 import { Route as BeheerVoorraadRouteImport } from './routes/beheer/voorraad'
 import { Route as BeheerWachtwoordRouteImport } from './routes/beheer/wachtwoord'
+import { Route as BestellingTokenRouteImport } from './routes/bestelling.$token'
 import { Route as ProductenSlugRouteImport } from './routes/producten/$slug'
 import { Route as BeheerBestellingenIndexRouteImport } from './routes/beheer/bestellingen/index'
 import { Route as BeheerBestellingenIdRouteImport } from './routes/beheer/bestellingen/$id'
@@ -30,6 +33,11 @@ import { Route as BeheerProductenIdRouteImport } from './routes/beheer/producten
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AfrekenenRoute = AfrekenenRouteImport.update({
+  id: '/afrekenen',
+  path: '/afrekenen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AlgemeneVoorwaardenRoute = AlgemeneVoorwaardenRouteImport.update({
@@ -77,6 +85,11 @@ const BeheerIndexRoute = BeheerIndexRouteImport.update({
   path: '/',
   getParentRoute: () => BeheerRouteRoute,
 } as any)
+const BeheerInstellingenRoute = BeheerInstellingenRouteImport.update({
+  id: '/instellingen',
+  path: '/instellingen',
+  getParentRoute: () => BeheerRouteRoute,
+} as any)
 const BeheerVoorraadRoute = BeheerVoorraadRouteImport.update({
   id: '/voorraad',
   path: '/voorraad',
@@ -86,6 +99,11 @@ const BeheerWachtwoordRoute = BeheerWachtwoordRouteImport.update({
   id: '/wachtwoord',
   path: '/wachtwoord',
   getParentRoute: () => BeheerRouteRoute,
+} as any)
+const BestellingTokenRoute = BestellingTokenRouteImport.update({
+  id: '/bestelling/$token',
+  path: '/bestelling/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ProductenSlugRoute = ProductenSlugRouteImport.update({
   id: '/producten/$slug',
@@ -116,6 +134,7 @@ const BeheerProductenIdRoute = BeheerProductenIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/beheer': typeof BeheerRouteRouteWithChildren
+  '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
@@ -123,8 +142,10 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
+  '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer/': typeof BeheerIndexRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
@@ -134,6 +155,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
@@ -141,8 +163,10 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
+  '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer': typeof BeheerIndexRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
@@ -154,6 +178,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/beheer': typeof BeheerRouteRouteWithChildren
+  '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
@@ -161,8 +186,10 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
+  '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer/': typeof BeheerIndexRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
@@ -175,6 +202,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/beheer'
+    | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
     | '/faq'
@@ -182,8 +210,10 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/verzending-en-retour'
+    | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
+    | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer/'
     | '/beheer/bestellingen/$id'
@@ -193,6 +223,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
     | '/faq'
@@ -200,8 +231,10 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/verzending-en-retour'
+    | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
+    | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer'
     | '/beheer/bestellingen/$id'
@@ -212,6 +245,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/beheer'
+    | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
     | '/faq'
@@ -219,8 +253,10 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/shop'
     | '/verzending-en-retour'
+    | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
+    | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer/'
     | '/beheer/bestellingen/$id'
@@ -232,6 +268,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BeheerRouteRoute: typeof BeheerRouteRouteWithChildren
+  AfrekenenRoute: typeof AfrekenenRoute
   AlgemeneVoorwaardenRoute: typeof AlgemeneVoorwaardenRoute
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
@@ -239,6 +276,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
   VerzendingEnRetourRoute: typeof VerzendingEnRetourRoute
+  BestellingTokenRoute: typeof BestellingTokenRoute
   ProductenSlugRoute: typeof ProductenSlugRoute
 }
 
@@ -249,6 +287,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/afrekenen': {
+      id: '/afrekenen'
+      path: '/afrekenen'
+      fullPath: '/afrekenen'
+      preLoaderRoute: typeof AfrekenenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/algemene-voorwaarden': {
@@ -314,6 +359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BeheerIndexRouteImport
       parentRoute: typeof BeheerRouteRoute
     }
+    '/beheer/instellingen': {
+      id: '/beheer/instellingen'
+      path: '/instellingen'
+      fullPath: '/beheer/instellingen'
+      preLoaderRoute: typeof BeheerInstellingenRouteImport
+      parentRoute: typeof BeheerRouteRoute
+    }
     '/beheer/voorraad': {
       id: '/beheer/voorraad'
       path: '/voorraad'
@@ -327,6 +379,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/beheer/wachtwoord'
       preLoaderRoute: typeof BeheerWachtwoordRouteImport
       parentRoute: typeof BeheerRouteRoute
+    }
+    '/bestelling/$token': {
+      id: '/bestelling/$token'
+      path: '/bestelling/$token'
+      fullPath: '/bestelling/$token'
+      preLoaderRoute: typeof BestellingTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/producten/$slug': {
       id: '/producten/$slug'
@@ -367,6 +426,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface BeheerRouteRouteChildren {
+  BeheerInstellingenRoute: typeof BeheerInstellingenRoute
   BeheerVoorraadRoute: typeof BeheerVoorraadRoute
   BeheerWachtwoordRoute: typeof BeheerWachtwoordRoute
   BeheerIndexRoute: typeof BeheerIndexRoute
@@ -377,6 +437,7 @@ interface BeheerRouteRouteChildren {
 }
 
 const BeheerRouteRouteChildren: BeheerRouteRouteChildren = {
+  BeheerInstellingenRoute: BeheerInstellingenRoute,
   BeheerVoorraadRoute: BeheerVoorraadRoute,
   BeheerWachtwoordRoute: BeheerWachtwoordRoute,
   BeheerIndexRoute: BeheerIndexRoute,
@@ -393,6 +454,7 @@ const BeheerRouteRouteWithChildren = BeheerRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BeheerRouteRoute: BeheerRouteRouteWithChildren,
+  AfrekenenRoute: AfrekenenRoute,
   AlgemeneVoorwaardenRoute: AlgemeneVoorwaardenRoute,
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
@@ -400,6 +462,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
   VerzendingEnRetourRoute: VerzendingEnRetourRoute,
+  BestellingTokenRoute: BestellingTokenRoute,
   ProductenSlugRoute: ProductenSlugRoute,
 }
 export const routeTree = rootRouteImport

@@ -6,6 +6,7 @@ import { findProduct, maxOrderable, useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
 import { useTr } from "@/lib/i18n";
+import { MAX_PER_PRODUCT, useShopSettings } from "@/lib/shop";
 
 import { ProductMedia } from "./ProductMedia";
 
@@ -13,6 +14,7 @@ export function CartDrawer() {
   const tr = useTr();
   const { items, count, subtotalCents, open, setOpen, setQty, remove } = useCart();
   const catalog = useCatalog();
+  const { settings } = useShopSettings();
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -86,7 +88,7 @@ export function CartDrawer() {
                           <button
                             type="button"
                             onClick={() => setQty(item.slug, item.qty + 1)}
-                            disabled={item.qty >= maxOrderable(product)}
+                            disabled={item.qty >= maxOrderable(product, MAX_PER_PRODUCT)}
                             aria-label={tr({ nl: "Meer", en: "More" })}
                             className="p-2 disabled:opacity-30"
                           >
@@ -109,23 +111,35 @@ export function CartDrawer() {
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 {tr({
-                  nl: "Verzendkosten en btw worden bij het afrekenen getoond.",
-                  en: "Shipping and VAT are shown at checkout.",
+                  nl: "Prijzen zijn inclusief btw. Verzendkosten zie je bij het afrekenen.",
+                  en: "Prices include VAT. Shipping is shown at checkout.",
                 })}
               </p>
-              <button
-                type="button"
-                disabled
-                className="btn btn-dark mt-4 w-full cursor-not-allowed opacity-50"
-              >
-                {tr({ nl: "Afrekenen", en: "Checkout" })}
-              </button>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
-                {tr({
-                  nl: "Bestellen is nog niet mogelijk. De webshop is in opbouw.",
-                  en: "Ordering is not yet possible. The shop is under construction.",
-                })}
-              </p>
+              {settings.ordering_enabled ? (
+                <Link
+                  to="/afrekenen"
+                  onClick={() => setOpen(false)}
+                  className="btn btn-dark mt-4 w-full"
+                >
+                  {tr({ nl: "Afrekenen", en: "Checkout" })}
+                </Link>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled
+                    className="btn btn-dark mt-4 w-full cursor-not-allowed opacity-50"
+                  >
+                    {tr({ nl: "Afrekenen", en: "Checkout" })}
+                  </button>
+                  <p className="mt-2 text-center text-xs text-muted-foreground">
+                    {tr({
+                      nl: "Bestellen is nog niet mogelijk. De webshop is in opbouw.",
+                      en: "Ordering is not yet possible. The shop is under construction.",
+                    })}
+                  </p>
+                </>
+              )}
             </div>
           </>
         )}

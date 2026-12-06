@@ -4,14 +4,18 @@ import { ArrowRight, Boxes, PackageCheck, ShoppingBag, Tags } from "lucide-react
 
 import { AdminPage, ErrorNote, Loading, StatusBadge } from "@/components/admin/ui";
 import {
+  daysSince,
   errorMessage,
   formatDateTime,
   listAdminProducts,
   listOrders,
   LOW_STOCK,
   TO_SHIP,
+  UNPAID_DAYS,
 } from "@/lib/admin/api";
+import { TikkieStatus } from "@/components/admin/TikkieStatus";
 import { formatPrice } from "@/lib/format";
+import { DEFAULT_SETTINGS, shopSettingsQuery, tikkieState } from "@/lib/shop";
 
 export const Route = createFileRoute("/beheer/")({
   component: Overzicht,
@@ -20,6 +24,7 @@ export const Route = createFileRoute("/beheer/")({
 function Overzicht() {
   const orders = useQuery({ queryKey: ["admin", "orders"], queryFn: listOrders });
   const products = useQuery({ queryKey: ["admin", "products"], queryFn: listAdminProducts });
+  const settings = useQuery(shopSettingsQuery);
 
   if (orders.isPending || products.isPending) return <Loading />;
   if (orders.error || products.error) {
@@ -33,6 +38,7 @@ function Overzicht() {
   const live = orders.data.filter((o) => !o.is_test);
   const toShip = orders.data.filter((o) => TO_SHIP.includes(o.status));
   const unpaid = orders.data.filter((o) => o.status === "aangemaakt");
+  const stale = unpaid.filter((o) => daysSince(o.created_at) >= UNPAID_DAYS);
   const soldOut = products.data.filter((p) => p.is_visible && p.stock <= 0);
   const low = products.data.filter((p) => p.is_visible && p.stock > 0 && p.stock <= LOW_STOCK);
   const revenue = live
@@ -52,7 +58,9 @@ function Overzicht() {
       icon: ShoppingBag,
       label: "Nog niet betaald",
       value: unpaid.length,
-      note: "status aangemaakt",
+      note: stale.length
+        ? `${stale.length} al ${UNPAID_DAYS}+ dagen open: herinneren of annuleren`
+        : "wacht op betaling",
     },
     {
       to: "/beheer/voorraad",
@@ -70,11 +78,18 @@ function Overzicht() {
     },
   ] as const;
 
+  const tikkie = tikkieState(settings.data ?? DEFAULT_SETTINGS);
+
   return (
     <AdminPage
       title="Overzicht"
       description={`Omzet uit betaalde bestellingen (zonder tests): ${formatPrice(revenue)}`}
     >
+      {settings.data && tikkie !== "ok" && (
+        <Link to="/beheer/instellingen" className="mb-6 block">
+          <TikkieStatus state={tikkie} until={settings.data.tikkie_valid_until} />
+        </Link>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <Link

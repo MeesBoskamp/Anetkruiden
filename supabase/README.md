@@ -6,6 +6,8 @@ maar volledig los van de trainingcoach-tabellen: alles heeft het voorvoegsel `an
 
 - `anet_products`: producten, voorraad, volgorde, foto's en alle optionele velden
 - `anet_orders`, `anet_order_items`, `anet_order_events`: bestellingen, regels en statushistorie
+- `anet_settings`: één rij met verzendkosten, IBAN, de Tikkie-link (open bedrag) en de schakelaar "bestellen staat aan"
+- `anet_place_order` / `anet_order_payment_info`: bestellen zonder account en de betaalgegevens op de bedankpagina
 - `anet_admin_emails`: wie beheerder is (een bevestigd account met een e-mailadres op deze lijst)
 
 Rechten lopen via row level security en `anet_is_admin()`. Bezoekers zien alleen producten

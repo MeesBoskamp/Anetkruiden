@@ -5,12 +5,13 @@ import type { Product } from "@/content/products";
 import { maxOrderable } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { useTr } from "@/lib/i18n";
+import { MAX_PER_PRODUCT } from "@/lib/shop";
 
 export function AddToCart({ product, compact = false }: { product: Product; compact?: boolean }) {
   const tr = useTr();
   const { add } = useCart();
   const [qty, setQty] = useState(1);
-  const max = maxOrderable(product);
+  const max = maxOrderable(product, MAX_PER_PRODUCT);
 
   if (max <= 0) {
     return (
