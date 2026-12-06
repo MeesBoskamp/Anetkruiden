@@ -1,15 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { PageShell } from "@/components/site/PageShell";
 import { useTr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/verzending-en-retour")({
-  head: () => ({
-    meta: [
-      { title: "Verzending en retour | ANET" },
-      { name: "description", content: "Informatie over verzending, levertijd en retourneren." },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Verzending en retour | ANET",
+      description:
+        "Hoe ik je bestelling verstuur binnen Nederland, de levertijd, verzendkosten en hoe retourneren werkt bij ANET.",
+      path: "/verzending-en-retour",
+    }),
   component: Shipping,
 });
 

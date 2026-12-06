@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { withBrand } from "@/components/site/Brand";
 import { ProductBlock } from "@/components/site/ProductBlock";
@@ -6,22 +7,13 @@ import { useCatalog } from "@/lib/catalog";
 import { useTr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "ANET | Kruidenthee en DIY-pakketten" },
-      {
-        name: "description",
-        content:
-          "ANET: kruidenthee en DIY-pakketten, gemaakt met kruiden uit een eigen kruidentuin in het Naardermeer.",
-      },
-      { property: "og:title", content: "ANET | Kruidenthee en DIY-pakketten" },
-      {
-        property: "og:description",
-        content:
-          "ANET: kruidenthee en DIY-pakketten, gemaakt met kruiden uit een eigen kruidentuin in het Naardermeer.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "ANET | Kruidenthee en DIY-pakketten uit het Naardermeer",
+      description:
+        "Kruidenthee en DIY-pakketten van ANET, gemaakt met kruiden die ik zelf kweek, oogst en droog in mijn kruidentuin in het Naardermeer. Bestel online, verzending binnen Nederland.",
+      path: "/",
+    }),
   component: Index,
 });
 

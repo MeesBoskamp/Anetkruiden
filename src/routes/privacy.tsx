@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { PageShell } from "@/components/site/PageShell";
 import { site } from "@/content/site";
@@ -6,7 +7,12 @@ import { useTr } from "@/lib/i18n";
 import { Brand } from "@/components/site/Brand";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({ meta: [{ title: "Privacyverklaring | ANET" }] }),
+  head: () =>
+    pageHead({
+      title: "Privacyverklaring | ANET",
+      description: "Hoe ANET omgaat met je persoonsgegevens bij bestellingen en contact.",
+      path: "/privacy",
+    }),
   component: Privacy,
 });
 

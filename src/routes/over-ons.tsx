@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { withBrand } from "@/components/site/Brand";
 import { PageShell } from "@/components/site/PageShell";
@@ -6,16 +7,13 @@ import { useTr } from "@/lib/i18n";
 
 // Tekst aangeleverd door Annette (18-11-2026). URL blijft /over-ons zodat bestaande links werken.
 export const Route = createFileRoute("/over-ons")({
-  head: () => ({
-    meta: [
-      { title: "Over mij | ANET" },
-      {
-        name: "description",
-        content:
-          "Annette over de liefde voor kruiden: van een kruidentuin in Frankrijk tot een eigen kruidentuin in het Naardermeer en ANET.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Over mij: de liefde voor kruiden | ANET",
+      description:
+        "Annette over de liefde voor kruiden: van een kruidentuin in Frankrijk tot een eigen kruidentuin in het Naardermeer en ANET.",
+      path: "/over-ons",
+    }),
   component: About,
 });
 

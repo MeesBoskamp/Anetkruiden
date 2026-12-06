@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { PageShell } from "@/components/site/PageShell";
 import { site } from "@/content/site";
@@ -6,7 +7,12 @@ import { useTr } from "@/lib/i18n";
 import { Brand } from "@/components/site/Brand";
 
 export const Route = createFileRoute("/algemene-voorwaarden")({
-  head: () => ({ meta: [{ title: "Algemene voorwaarden | ANET" }] }),
+  head: () =>
+    pageHead({
+      title: "Algemene voorwaarden | ANET",
+      description: "De algemene voorwaarden van de webshop van ANET.",
+      path: "/algemene-voorwaarden",
+    }),
   component: Terms,
 });
 

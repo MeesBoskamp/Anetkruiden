@@ -18,6 +18,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as OverOnsRouteImport } from './routes/over-ons'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as VerzendingEnRetourRouteImport } from './routes/verzending-en-retour'
 import { Route as BeheerIndexRouteImport } from './routes/beheer/index'
 import { Route as BeheerInstellingenRouteImport } from './routes/beheer/instellingen'
@@ -73,6 +74,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ShopRoute = ShopRouteImport.update({
   id: '/shop',
   path: '/shop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerzendingEnRetourRoute = VerzendingEnRetourRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/over-ons'
     | '/privacy'
     | '/shop'
+    | '/sitemap.xml'
     | '/verzending-en-retour'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/over-ons'
     | '/privacy'
     | '/shop'
+    | '/sitemap.xml'
     | '/verzending-en-retour'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/over-ons'
     | '/privacy'
     | '/shop'
+    | '/sitemap.xml'
     | '/verzending-en-retour'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
@@ -275,6 +287,7 @@ export interface RootRouteChildren {
   OverOnsRoute: typeof OverOnsRoute
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VerzendingEnRetourRoute: typeof VerzendingEnRetourRoute
   BestellingTokenRoute: typeof BestellingTokenRoute
   ProductenSlugRoute: typeof ProductenSlugRoute
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: '/shop'
       fullPath: '/shop'
       preLoaderRoute: typeof ShopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verzending-en-retour': {
@@ -461,6 +481,7 @@ const rootRouteChildren: RootRouteChildren = {
   OverOnsRoute: OverOnsRoute,
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   VerzendingEnRetourRoute: VerzendingEnRetourRoute,
   BestellingTokenRoute: BestellingTokenRoute,
   ProductenSlugRoute: ProductenSlugRoute,

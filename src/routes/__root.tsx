@@ -15,6 +15,14 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { CartProvider } from "@/lib/cart";
 import { catalogQuery } from "@/lib/catalog";
 import { LanguageProvider } from "@/lib/i18n";
+import {
+  absoluteUrl,
+  DEFAULT_DESCRIPTION,
+  DEFAULT_OG_IMAGE,
+  jsonLd,
+  organizationJsonLd,
+  websiteJsonLd,
+} from "@/lib/seo";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -83,23 +91,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ANET" },
-      {
-        name: "description",
-        content: "ANET: kruidenthee en DIY-pakketten uit een kruidentuin in het Naardermeer.",
-      },
+      { title: "ANET | Kruidenthee en DIY-pakketten" },
+      { name: "description", content: DEFAULT_DESCRIPTION },
       { name: "theme-color", content: "#0F1A14" },
-      // TODO vóór livegang verwijderen: houdt de site uit zoekmachines zolang er voorbeeldteksten op staan.
-      { name: "robots", content: "noindex, nofollow" },
       { property: "og:site_name", content: "ANET" },
-      { property: "og:title", content: "ANET" },
-      {
-        property: "og:description",
-        content: "ANET: kruidenthee en DIY-pakketten uit een kruidentuin in het Naardermeer.",
-      },
+      { property: "og:locale", content: "nl_NL" },
+      { property: "og:title", content: "ANET | Kruidenthee en DIY-pakketten" },
+      { property: "og:description", content: DEFAULT_DESCRIPTION },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: absoluteUrl(DEFAULT_OG_IMAGE) },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    scripts: [jsonLd(organizationJsonLd), jsonLd(websiteJsonLd)],
     links: [
       {
         rel: "stylesheet",

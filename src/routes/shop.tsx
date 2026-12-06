@@ -1,16 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { ProductCard } from "@/components/site/ProductCard";
 import { useCatalog } from "@/lib/catalog";
 import { useTr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/shop")({
-  head: () => ({
-    meta: [
-      { title: "Shop | ANET" },
-      { name: "description", content: "Alle producten van ANET op één plek." },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Shop: kruidenthee en DIY-pakketten | ANET",
+      description:
+        "Alle producten van ANET: kruidenthee, gedroogde kruiden en DIY-pakketten zoals een calendulazalf-pakket, met kruiden uit eigen tuin in het Naardermeer.",
+      path: "/shop",
+    }),
   component: Shop,
 });
 

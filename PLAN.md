@@ -162,7 +162,8 @@ Beslissing: [ ] Lovable [x] Cloudflare, reden: volledige controle en snelle CDN;
 - [ ] Algemene voorwaarden, privacy, cookies, herroepingsrecht, verzending en retour
 - [ ] Cookiebanner (alleen toestemming vragen voor niet-noodzakelijke cookies)
 - [ ] **Voedsel/kruiden**: productinformatie volgens wet (ingrediënten, allergenen, houdbaarheid, netto-inhoud, herkomst). **Geen gezondheidsclaims** ("geneest...", "goed tegen...") zonder dat die zijn toegestaan; check de regels van de NVWA
-- [ ] Sitemap, robots.txt, Open Graph-afbeeldingen, Lighthouse-score controleren
+- [x] Sitemap (`/sitemap.xml`, met producten uit het beheer), robots.txt, Open Graph-afbeelding, canonical-URL's op anetkruiden.nl, structured data (OnlineStore, WebSite, Product, BreadcrumbList), www → anetkruiden.nl (301). `noindex` van de hele site gehaald (2026-12-06)
+- [ ] Google Search Console (DNS-verificatie via Cloudflare, sitemap indienen), Google Bedrijfsprofiel, Lighthouse/PageSpeed-score controleren
 - [ ] Toegankelijkheid (contrast, alt-teksten, toetsenbord)
 
 ### Fase 7: Hosting en livegang
@@ -237,6 +238,7 @@ Sfeer: natuurlijk, vers, ambachtelijk, eerlijk.
 | 2026-10-17 | MVP: blog en productteksten alleen in het Nederlands; interface wel NL + EN | Minder werk bij de start |
 | 2026-10-17 | Blog wordt beheerd vanuit dezelfde admin als de orders (blogbeheer, concept/publiceren); gebouwd in fase 5 | Ondernemer wil zelf posts kunnen plaatsen |
 | 2026-12-06 | Tot Mollie: betalen met één open Tikkie (QR-code) of overboeking met kenmerk; handmatig afvinken. Klant kan bij Tikkie geen kenmerk invullen, dus koppelen op naam (optioneel veld "naam op bankrekening") en bedrag | Snel live voor de kerst |
+| 2026-12-06 | Site mag in Google: `noindex` weg, SEO-basis staat (titels, beschrijvingen, canonical, sitemap, structured data). Geen hreflang: NL en EN delen dezelfde URL (taalkeuze in de browser), dus Google indexeert de Nederlandse versie | Gevonden worden in Google |
 | 2026-10-17 | Aanvullende pagina's 9 t/m 15 (FAQ, Verzending en retour, Juridisch, Blog, Reviews, 404, Bestelling volgen) opgenomen in de scope | Akkoord van de ondernemer |
 
 ## 12. Logboek

@@ -46,6 +46,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Eén adres voor Google: www.anetkruiden.nl stuurt permanent door naar anetkruiden.nl.
+    const url = new URL(request.url);
+    if (url.hostname === "www.anetkruiden.nl") {
+      url.hostname = "anetkruiden.nl";
+      url.protocol = "https:";
+      return Response.redirect(url.toString(), 301);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

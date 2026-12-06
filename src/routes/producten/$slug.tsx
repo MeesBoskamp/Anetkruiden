@@ -15,6 +15,7 @@ import { catalogQuery, findProduct, isSoldOut, useCatalog } from "@/lib/catalog"
 import { formatPrice } from "@/lib/format";
 import { useCart } from "@/lib/cart";
 import { useTr } from "@/lib/i18n";
+import { absoluteUrl, jsonLd, metaDescription, pageHead, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/producten/$slug")({
   loader: async ({ params, context }) => {
@@ -27,36 +28,50 @@ export const Route = createFileRoute("/producten/$slug")({
     const product = loaderData?.product;
     if (!product) return {};
     const title = product.seoTitle ?? `${product.name.nl} | ANET`;
-    const description = product.seoDescription ?? product.short.nl;
-    const image = product.images?.[0]?.src;
+    const description = metaDescription(product.seoDescription ?? product.short.nl);
+    const path = `/producten/${product.slug}`;
+    const images = (product.images ?? []).map((im) => absoluteUrl(im.src));
+    const head = pageHead({
+      title,
+      description,
+      path,
+      image: product.images?.[0]?.src,
+      imageAlt: product.images?.[0]?.alt.nl,
+      type: "product",
+    });
     return {
-      meta: [
-        { title },
-        { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        ...(image ? [{ property: "og:image", content: image }] : []),
-        { property: "og:type", content: "product" },
-      ],
+      ...head,
       scripts: [
-        {
-          type: "application/ld+json",
-          children: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Product",
-            name: product.name.nl,
-            description,
-            ...(image ? { image } : {}),
-            offers: {
-              "@type": "Offer",
-              priceCurrency: "EUR",
-              price: (product.priceCents / 100).toFixed(2),
-              availability: isSoldOut(product)
-                ? "https://schema.org/OutOfStock"
-                : "https://schema.org/InStock",
-            },
-          }),
-        },
+        jsonLd({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: product.name.nl,
+          description,
+          url: absoluteUrl(path),
+          ...(images.length ? { image: images } : {}),
+          ...(product.id ? { sku: product.id } : {}),
+          brand: { "@type": "Brand", name: "ANET" },
+          offers: {
+            "@type": "Offer",
+            url: absoluteUrl(path),
+            priceCurrency: "EUR",
+            price: (product.priceCents / 100).toFixed(2),
+            itemCondition: "https://schema.org/NewCondition",
+            availability: isSoldOut(product)
+              ? "https://schema.org/OutOfStock"
+              : "https://schema.org/InStock",
+            seller: { "@id": `${SITE_URL}/#organization` },
+          },
+        }),
+        jsonLd({
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+            { "@type": "ListItem", position: 2, name: "Shop", item: absoluteUrl("/shop") },
+            { "@type": "ListItem", position: 3, name: product.name.nl, item: absoluteUrl(path) },
+          ],
+        }),
       ],
     };
   },

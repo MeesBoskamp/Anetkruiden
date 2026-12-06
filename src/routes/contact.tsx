@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { PageShell } from "@/components/site/PageShell";
 import { site } from "@/content/site";
 import { useTr } from "@/lib/i18n";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [
-      { title: "Contact | ANET" },
-      { name: "description", content: "Neem contact op met ANET." },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Contact | ANET",
+      description: "Vragen over een bestelling of over mijn kruiden? Neem contact op met ANET.",
+      path: "/contact",
+    }),
   component: Contact,
 });
 

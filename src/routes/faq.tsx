@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/seo";
 
 import { PageShell } from "@/components/site/PageShell";
 import {
@@ -10,15 +11,13 @@ import {
 import { useTr, type Text } from "@/lib/i18n";
 
 export const Route = createFileRoute("/faq")({
-  head: () => ({
-    meta: [
-      { title: "Veelgestelde vragen | ANET" },
-      {
-        name: "description",
-        content: "Antwoorden op veelgestelde vragen over bestellen, verzenden en bewaren.",
-      },
-    ],
-  }),
+  head: () =>
+    pageHead({
+      title: "Veelgestelde vragen | ANET",
+      description:
+        "Antwoorden op veelgestelde vragen over bestellen, betalen, verzenden en het bewaren van kruiden van ANET.",
+      path: "/faq",
+    }),
   component: Faq,
 });
 
