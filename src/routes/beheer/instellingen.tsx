@@ -12,9 +12,22 @@ import {
   Loading,
   Panel,
 } from "@/components/admin/ui";
-import { centsToInput, errorMessage, parseEuro, saveShopSettings } from "@/lib/admin/api";
+import {
+  centsToInput,
+  errorMessage,
+  fetchMailSettings,
+  parseEuro,
+  saveMailSettings,
+  saveShopSettings,
+} from "@/lib/admin/api";
 import { TikkieStatus } from "@/components/admin/TikkieStatus";
-import { formatIban, isTikkieUrl, shopSettingsQuery, tikkieState } from "@/lib/shop";
+import {
+  formatIban,
+  isTikkieUrl,
+  shopSettingsQuery,
+  tikkieState,
+  type ShopSettings,
+} from "@/lib/shop";
 
 export const Route = createFileRoute("/beheer/instellingen")({
   component: Instellingen,
@@ -227,7 +240,236 @@ function Instellingen() {
             bestelling mis.
           </p>
         </Panel>
+
+        <MailPanel />
+        <UnpaidPanel settings={settings} />
       </div>
     </AdminPage>
+  );
+}
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+/** Afzender en meldingsadres van de automatische mails. */
+function MailPanel() {
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: ["admin", "mail-settings"], queryFn: fetchMailSettings });
+  const [notify, setNotify] = useState("");
+  const [fromName, setFromName] = useState("");
+  const [fromEmail, setFromEmail] = useState("");
+  const [replyTo, setReplyTo] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!query.data) return;
+    setNotify(query.data.notify_email ?? "");
+    setFromName(query.data.from_name);
+    setFromEmail(query.data.from_email);
+    setReplyTo(query.data.reply_to ?? "");
+  }, [query.data]);
+
+  const save = useMutation({
+    mutationFn: saveMailSettings,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["admin", "mail-settings"] });
+      toast.success("Opgeslagen");
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const next: Record<string, string> = {};
+    if (notify.trim() && !EMAIL_RE.test(notify.trim()))
+      next["notify"] = "Vul een geldig e-mailadres in.";
+    if (!EMAIL_RE.test(fromEmail.trim())) next["fromEmail"] = "Vul een geldig e-mailadres in.";
+    if (replyTo.trim() && !EMAIL_RE.test(replyTo.trim()))
+      next["replyTo"] = "Vul een geldig e-mailadres in.";
+    if (!fromName.trim()) next["fromName"] = "Vul een naam in.";
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    save.mutate({
+      notify_email: notify.trim().toLowerCase() || null,
+      from_name: fromName.trim(),
+      from_email: fromEmail.trim().toLowerCase(),
+      reply_to: replyTo.trim().toLowerCase() || null,
+    });
+  }
+
+  return (
+    <Panel
+      title="Automatische mails"
+      description="Klanten krijgen een mail bij hun bestelling, als de betaling binnen is, als het pakket onderweg is en als een bestelling vervalt. Jij krijgt een melding bij elke nieuwe bestelling."
+    >
+      {query.isPending ? (
+        <Loading />
+      ) : query.error ? (
+        <ErrorNote>{errorMessage(query.error)}</ErrorNote>
+      ) : (
+        <form className="space-y-4" onSubmit={submit}>
+          <Field
+            label="Melding van nieuwe bestellingen naar"
+            htmlFor="m-notify"
+            hint="Leeg = geen melding."
+            error={errors["notify"]}
+          >
+            <input
+              id="m-notify"
+              type="email"
+              value={notify}
+              onChange={(e) => setNotify(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Naam afzender" htmlFor="m-name" error={errors["fromName"]}>
+              <input
+                id="m-name"
+                value={fromName}
+                onChange={(e) => setFromName(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+            <Field
+              label="Afzenderadres"
+              htmlFor="m-from"
+              hint="Moet een adres op anetkruiden.nl zijn."
+              error={errors["fromEmail"]}
+            >
+              <input
+                id="m-from"
+                type="email"
+                value={fromEmail}
+                onChange={(e) => setFromEmail(e.target.value)}
+                className={inputClass}
+              />
+            </Field>
+          </div>
+          <Field
+            label="Antwoorden gaan naar"
+            htmlFor="m-reply"
+            hint="Leeg = het afzenderadres."
+            error={errors["replyTo"]}
+          >
+            <input
+              id="m-reply"
+              type="email"
+              value={replyTo}
+              onChange={(e) => setReplyTo(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <button type="submit" className={adminBtn.primary} disabled={save.isPending}>
+            Opslaan
+          </button>
+        </form>
+      )}
+    </Panel>
+  );
+}
+
+/** Herinneren en automatisch annuleren van onbetaalde bestellingen, en de Turnstile-sitekey. */
+function UnpaidPanel({ settings }: { settings: ShopSettings }) {
+  const qc = useQueryClient();
+  const [remind, setRemind] = useState("");
+  const [cancel, setCancel] = useState("");
+  const [siteKey, setSiteKey] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setRemind(settings.unpaid_reminder_days?.toString() ?? "");
+    setCancel(settings.unpaid_cancel_days?.toString() ?? "");
+    setSiteKey(settings.turnstile_site_key ?? "");
+  }, [settings]);
+
+  const save = useMutation({
+    mutationFn: saveShopSettings,
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["shop-settings"] });
+      toast.success("Opgeslagen");
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+
+  const days = (value: string) => {
+    if (!value.trim()) return null;
+    const n = Number(value);
+    return Number.isInteger(n) && n >= 1 && n <= 60 ? n : Number.NaN;
+  };
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const next: Record<string, string> = {};
+    const r = days(remind);
+    const c = days(cancel);
+    if (Number.isNaN(r)) next["remind"] = "Vul 1 tot 60 dagen in, of laat leeg.";
+    if (Number.isNaN(c)) next["cancel"] = "Vul 1 tot 60 dagen in, of laat leeg.";
+    if (r != null && c != null && !Number.isNaN(r) && !Number.isNaN(c) && r >= c)
+      next["remind"] = "De herinnering moet eerder komen dan het annuleren.";
+    if (siteKey.trim() && !/^[0-9A-Za-z_-]{10,100}$/.test(siteKey.trim()))
+      next["siteKey"] = "Dit lijkt geen sitekey van Turnstile.";
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    save.mutate({
+      unpaid_reminder_days: r,
+      unpaid_cancel_days: c,
+      turnstile_site_key: siteKey.trim() || null,
+    });
+  }
+
+  return (
+    <Panel
+      title="Onbetaalde bestellingen"
+      description="Een bestelling houdt de voorraad vast tot hij betaald of geannuleerd is. Na het annuleren komt de voorraad vanzelf terug."
+    >
+      <form className="space-y-4" onSubmit={submit}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label="Herinnering na (dagen)"
+            htmlFor="u-remind"
+            hint="Leeg = geen herinnering."
+            error={errors["remind"]}
+          >
+            <input
+              id="u-remind"
+              inputMode="numeric"
+              value={remind}
+              onChange={(e) => setRemind(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field
+            label="Annuleren na (dagen)"
+            htmlFor="u-cancel"
+            hint="Leeg = nooit automatisch."
+            error={errors["cancel"]}
+          >
+            <input
+              id="u-cancel"
+              inputMode="numeric"
+              value={cancel}
+              onChange={(e) => setCancel(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <Field
+          label="Turnstile-sitekey (Cloudflare)"
+          htmlFor="u-turnstile"
+          hint="Controle tegen nepbestellingen bij afrekenen. Leeg = uit."
+          error={errors["siteKey"]}
+        >
+          <input
+            id="u-turnstile"
+            value={siteKey}
+            onChange={(e) => setSiteKey(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+        <button type="submit" className={adminBtn.primary} disabled={save.isPending}>
+          Opslaan
+        </button>
+      </form>
+    </Panel>
   );
 }

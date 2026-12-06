@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { ProductMedia } from "@/components/site/ProductMedia";
+import { Turnstile, type TurnstileHandle } from "@/components/site/Turnstile";
 import { findProduct, useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
-import { useTr } from "@/lib/i18n";
+import { useLang, useTr } from "@/lib/i18n";
 import { checkoutError, placeOrder, shippingFor, useShopSettings } from "@/lib/shop";
 
 export const Route = createFileRoute("/afrekenen")({
@@ -47,6 +48,10 @@ function Afrekenen() {
   const [website, setWebsite] = useState("");
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { lang } = useLang();
+  const turnstile = useRef<TurnstileHandle>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const siteKey = settings.turnstile_site_key;
 
   const lines = cart.items.flatMap((i) => {
     const product = findProduct(catalog, i.slug);
@@ -69,6 +74,7 @@ function Afrekenen() {
         },
         lines.map((l) => ({ product_id: l.product.id!, quantity: l.qty })),
         website,
+        turnstileToken,
       ),
     onSuccess: async (token) => {
       cart.clear();
@@ -76,7 +82,11 @@ function Afrekenen() {
       await qc.invalidateQueries({ queryKey: ["catalog"] });
       navigate({ to: "/bestelling/$token", params: { token } });
     },
-    onError: (err) => setError(checkoutError(err)),
+    onError: (err) => {
+      setError(checkoutError(err));
+      // Een Turnstile-code is maar één keer geldig.
+      turnstile.current?.reset();
+    },
   });
 
   const set = (key: keyof Form) => (e: { target: { value: string } }) =>
@@ -322,6 +332,14 @@ function Afrekenen() {
               .
             </span>
           </label>
+          {siteKey && (
+            <Turnstile
+              ref={turnstile}
+              siteKey={siteKey}
+              language={lang}
+              onToken={setTurnstileToken}
+            />
+          )}
           {error && (
             <p role="alert" className="border border-destructive/40 bg-destructive/5 p-3 text-sm">
               {error}
@@ -337,7 +355,7 @@ function Afrekenen() {
           )}
           <button
             type="submit"
-            disabled={order.isPending || !orderable}
+            disabled={order.isPending || !orderable || Boolean(siteKey && !turnstileToken)}
             className="btn btn-dark w-full disabled:cursor-not-allowed disabled:opacity-50"
           >
             {order.isPending

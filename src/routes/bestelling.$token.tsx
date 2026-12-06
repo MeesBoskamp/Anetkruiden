@@ -93,9 +93,18 @@ function Bestelling() {
       {open && (
         <p className="mt-4 max-w-2xl border-l-4 border-oak bg-cream px-4 py-3 text-sm">
           {tr({
-            nl: "Bewaar deze pagina (of maak een screenshot): je krijgt nog geen bevestigingsmail.",
-            en: "Keep this page (or take a screenshot): you won't receive a confirmation email yet.",
+            nl: "Je krijgt ook een mail met deze gegevens en een link naar deze pagina. Niets ontvangen? Kijk dan even in je spam.",
+            en: "You'll also receive an email with these details and a link to this page. Nothing received? Check your spam folder.",
           })}
+          {o.pay_before && (
+            <>
+              {" "}
+              {tr({
+                nl: `Betaal graag vóór ${payBefore(o.pay_before, "nl")}; daarna vervalt de bestelling.`,
+                en: `Please pay before ${payBefore(o.pay_before, "en")}; after that the order expires.`,
+              })}
+            </>
+          )}
         </p>
       )}
 
@@ -283,4 +292,13 @@ function CopyRow({
       </button>
     </div>
   );
+}
+
+function payBefore(iso: string, lang: "nl" | "en") {
+  return new Date(iso).toLocaleDateString(lang === "nl" ? "nl-NL" : "en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Amsterdam",
+  });
 }

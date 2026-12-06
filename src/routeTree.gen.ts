@@ -20,6 +20,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as VerzendingEnRetourRouteImport } from './routes/verzending-en-retour'
+import { Route as ApiFoutRouteImport } from './routes/api/fout'
 import { Route as BeheerIndexRouteImport } from './routes/beheer/index'
 import { Route as BeheerInstellingenRouteImport } from './routes/beheer/instellingen'
 import { Route as BeheerVoorraadRouteImport } from './routes/beheer/voorraad'
@@ -86,6 +87,11 @@ const VerzendingEnRetourRoute = VerzendingEnRetourRouteImport.update({
   path: '/verzending-en-retour',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiFoutRoute = ApiFoutRouteImport.update({
+  id: '/api/fout',
+  path: '/api/fout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BeheerIndexRoute = BeheerIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/api/fout': typeof ApiFoutRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/api/fout': typeof ApiFoutRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
@@ -195,6 +203,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/verzending-en-retour': typeof VerzendingEnRetourRoute
+  '/api/fout': typeof ApiFoutRoute
   '/beheer/instellingen': typeof BeheerInstellingenRoute
   '/beheer/voorraad': typeof BeheerVoorraadRoute
   '/beheer/wachtwoord': typeof BeheerWachtwoordRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/verzending-en-retour'
+    | '/api/fout'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
@@ -242,6 +252,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/verzending-en-retour'
+    | '/api/fout'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
@@ -265,6 +276,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/verzending-en-retour'
+    | '/api/fout'
     | '/beheer/instellingen'
     | '/beheer/voorraad'
     | '/beheer/wachtwoord'
@@ -289,6 +301,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   VerzendingEnRetourRoute: typeof VerzendingEnRetourRoute
+  ApiFoutRoute: typeof ApiFoutRoute
   BestellingTokenRoute: typeof BestellingTokenRoute
   ProductenSlugRoute: typeof ProductenSlugRoute
 }
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       path: '/verzending-en-retour'
       fullPath: '/verzending-en-retour'
       preLoaderRoute: typeof VerzendingEnRetourRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/fout': {
+      id: '/api/fout'
+      path: '/api/fout'
+      fullPath: '/api/fout'
+      preLoaderRoute: typeof ApiFoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/beheer/': {
@@ -483,6 +503,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   VerzendingEnRetourRoute: VerzendingEnRetourRoute,
+  ApiFoutRoute: ApiFoutRoute,
   BestellingTokenRoute: BestellingTokenRoute,
   ProductenSlugRoute: ProductenSlugRoute,
 }
