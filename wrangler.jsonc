@@ -1,0 +1,11 @@
+// Cloudflare Workers-instellingen voor ANET.
+// De build (nitro) voegt deze samen met de gegenereerde config in .output/server/wrangler.json.
+{
+  "name": "anetkruiden",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    { "pattern": "anetkruiden.nl", "custom_domain": true },
+    { "pattern": "www.anetkruiden.nl", "custom_domain": true }
+  ]
+}
