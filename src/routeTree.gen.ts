@@ -14,7 +14,6 @@ import { Route as AfrekenenRouteImport } from './routes/afrekenen'
 import { Route as AlgemeneVoorwaardenRouteImport } from './routes/algemene-voorwaarden'
 import { Route as BeheerRouteRouteImport } from './routes/beheer/route'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as FaqRouteImport } from './routes/faq'
 import { Route as OverOnsRouteImport } from './routes/over-ons'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -55,11 +54,6 @@ const BeheerRouteRoute = BeheerRouteRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OverOnsRoute = OverOnsRouteImport.update({
@@ -149,7 +143,6 @@ export interface FileRoutesByFullPath {
   '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -172,7 +165,6 @@ export interface FileRoutesByTo {
   '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -197,7 +189,6 @@ export interface FileRoutesById {
   '/afrekenen': typeof AfrekenenRoute
   '/algemene-voorwaarden': typeof AlgemeneVoorwaardenRoute
   '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
   '/over-ons': typeof OverOnsRoute
   '/privacy': typeof PrivacyRoute
   '/shop': typeof ShopRoute
@@ -223,7 +214,6 @@ export interface FileRouteTypes {
     | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
-    | '/faq'
     | '/over-ons'
     | '/privacy'
     | '/shop'
@@ -246,7 +236,6 @@ export interface FileRouteTypes {
     | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
-    | '/faq'
     | '/over-ons'
     | '/privacy'
     | '/shop'
@@ -270,7 +259,6 @@ export interface FileRouteTypes {
     | '/afrekenen'
     | '/algemene-voorwaarden'
     | '/contact'
-    | '/faq'
     | '/over-ons'
     | '/privacy'
     | '/shop'
@@ -295,7 +283,6 @@ export interface RootRouteChildren {
   AfrekenenRoute: typeof AfrekenenRoute
   AlgemeneVoorwaardenRoute: typeof AlgemeneVoorwaardenRoute
   ContactRoute: typeof ContactRoute
-  FaqRoute: typeof FaqRoute
   OverOnsRoute: typeof OverOnsRoute
   PrivacyRoute: typeof PrivacyRoute
   ShopRoute: typeof ShopRoute
@@ -341,13 +328,6 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/over-ons': {
@@ -497,7 +477,6 @@ const rootRouteChildren: RootRouteChildren = {
   AfrekenenRoute: AfrekenenRoute,
   AlgemeneVoorwaardenRoute: AlgemeneVoorwaardenRoute,
   ContactRoute: ContactRoute,
-  FaqRoute: FaqRoute,
   OverOnsRoute: OverOnsRoute,
   PrivacyRoute: PrivacyRoute,
   ShopRoute: ShopRoute,

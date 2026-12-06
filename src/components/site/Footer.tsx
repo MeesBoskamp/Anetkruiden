@@ -14,7 +14,6 @@ export function Footer() {
 
   const info = [
     { to: "/over-ons", label: tr({ nl: "Over mij", en: "About me" }) },
-    { to: "/faq", label: tr({ nl: "Veelgestelde vragen", en: "FAQ" }) },
     {
       to: "/verzending-en-retour",
       label: tr({ nl: "Verzending en retour", en: "Shipping and returns" }),

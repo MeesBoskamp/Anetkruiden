@@ -14,7 +14,6 @@ describe("Pagina's", () => {
     "/shop",
     "/over-ons",
     "/contact",
-    "/faq",
     "/verzending-en-retour",
     "/algemene-voorwaarden",
     "/privacy",

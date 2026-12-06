@@ -110,7 +110,6 @@ export const STATIC_PAGES = [
   "/",
   "/shop",
   "/over-ons",
-  "/faq",
   "/contact",
   "/verzending-en-retour",
   "/algemene-voorwaarden",
