@@ -4,6 +4,9 @@
   "name": "anetkruiden",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Logboek in het Cloudflare-dashboard (Workers > anetkruiden > Logs): serverfouten en
+  // browserfouten van bezoekers (via /api/fout).
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
   "routes": [
     { "pattern": "anetkruiden.nl", "custom_domain": true },
     { "pattern": "www.anetkruiden.nl", "custom_domain": true }

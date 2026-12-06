@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, SUPABASE_URL } from "@/lib/supabase";
 
 /** Maximaal aantal per product in één bestelling (zelfde grens als in de database). */
 export const MAX_PER_PRODUCT = 5;
@@ -15,6 +15,11 @@ export type ShopSettings = {
   /** Eén Tikkie met open bedrag voor alle bestellingen. */
   tikkie_url: string | null;
   tikkie_valid_until: string | null;
+  /** Dagen tot een herinnering en tot automatisch annuleren van een onbetaalde bestelling (leeg = nooit). */
+  unpaid_reminder_days: number | null;
+  unpaid_cancel_days: number | null;
+  /** Openbare sitekey van Cloudflare Turnstile; leeg = geen controle bij afrekenen. */
+  turnstile_site_key: string | null;
 };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
@@ -25,6 +30,9 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   account_name: null,
   tikkie_url: null,
   tikkie_valid_until: null,
+  unpaid_reminder_days: null,
+  unpaid_cancel_days: null,
+  turnstile_site_key: null,
 };
 
 export async function fetchShopSettings(): Promise<ShopSettings> {
@@ -33,7 +41,7 @@ export async function fetchShopSettings(): Promise<ShopSettings> {
   const { data, error } = await supabase
     .from("anet_settings")
     .select(
-      "ordering_enabled, shipping_cents, free_shipping_from_cents, iban, account_name, tikkie_url, tikkie_valid_until",
+      "ordering_enabled, shipping_cents, free_shipping_from_cents, iban, account_name, tikkie_url, tikkie_valid_until, unpaid_reminder_days, unpaid_cancel_days, turnstile_site_key",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -125,20 +133,47 @@ export type CheckoutCustomer = {
   payer_name?: string | undefined;
 };
 
-/** Plaatst de bestelling. Prijzen, voorraad en verzendkosten bepaalt de database. Geeft de code voor de bedankpagina. */
+/**
+ * Plaatst de bestelling. Prijzen, voorraad en verzendkosten bepaalt de database. Geeft de code voor de bedankpagina.
+ * Bezoekers bestellen via de edge function anet-bestellen (met de Turnstile-controle);
+ * een ingelogde beheerder roept de database direct aan (proefbestellingen, ook als bestellen uit staat).
+ */
 export async function placeOrder(
   customer: CheckoutCustomer,
   items: { product_id: string; quantity: number }[],
   website: string,
+  turnstileToken?: string | null,
 ): Promise<string> {
   const supabase = getSupabase();
   if (!supabase) throw new Error("Bestellen is op dit moment niet mogelijk.");
-  const { data, error } = await supabase.rpc("anet_place_order", {
-    customer,
-    items,
-    website: website || null,
-  });
-  if (error) throw error;
+
+  const { data: session } = await supabase.auth.getSession();
+  let data: unknown;
+  if (session.session) {
+    const res = await supabase.rpc("anet_place_order", {
+      customer,
+      items,
+      website: website || null,
+    });
+    if (res.error) throw res.error;
+    data = res.data;
+  } else {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/anet-bestellen`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        customer,
+        items,
+        website: website || null,
+        turnstile_token: turnstileToken || null,
+      }),
+    });
+    data = await res.json().catch(() => null);
+    if (!res.ok) {
+      const message = (data as { error?: string } | null)?.error;
+      throw new Error(message || "De bestelling kon niet worden geplaatst.");
+    }
+  }
   const token = (data as { token?: string } | null)?.token;
   if (!token) throw new Error("De bestelling kon niet worden geplaatst.");
   return token;
@@ -159,6 +194,8 @@ export type PaymentInfo = {
   tikkie_url: string | null;
   iban: string | null;
   account_name: string | null;
+  /** Uiterste betaaldatum (daarna wordt de bestelling automatisch geannuleerd). */
+  pay_before?: string | null;
 };
 
 export async function fetchPaymentInfo(token: string): Promise<PaymentInfo | null> {

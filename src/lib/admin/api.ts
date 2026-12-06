@@ -114,19 +114,48 @@ export async function listOrders(): Promise<OrderWithItems[]> {
   return data as OrderWithItems[];
 }
 
+export type OrderEmail = {
+  id: string;
+  kind: string;
+  status: "wachten" | "bezig" | "verstuurd" | "mislukt" | "overgeslagen";
+  last_error: string | null;
+  send_after: string;
+  sent_at: string | null;
+  created_at: string;
+};
+
+export const EMAIL_LABEL: Record<string, string> = {
+  bestelling_ontvangen: "Bevestiging aan klant",
+  nieuwe_bestelling: "Melding aan mij",
+  betaald: "Betaling ontvangen",
+  verzonden: "Verzonden",
+  herinnering: "Betaalherinnering",
+  geannuleerd: "Geannuleerd",
+};
+
 export async function getOrder(id: string) {
   const supabase = db();
-  const [order, events] = await Promise.all([
+  const [order, events, emails] = await Promise.all([
     supabase.from("anet_orders").select("*, anet_order_items(*)").eq("id", id).single(),
     supabase
       .from("anet_order_events")
       .select("*")
       .eq("order_id", id)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("anet_email_outbox")
+      .select("id, kind, status, last_error, send_after, sent_at, created_at")
+      .eq("order_id", id)
+      .order("created_at", { ascending: true }),
   ]);
   if (order.error) throw order.error;
   if (events.error) throw events.error;
-  return { order: order.data as OrderWithItems, events: events.data as OrderEvent[] };
+  return {
+    order: order.data as OrderWithItems,
+    events: events.data as OrderEvent[],
+    // Ontbreekt de tabel nog (oude database), dan gewoon geen mails tonen.
+    emails: (emails.error ? [] : emails.data) as OrderEmail[],
+  };
 }
 
 export async function updateOrder(
@@ -298,6 +327,29 @@ export function daysSince(iso: string, now = Date.now()) {
 
 export async function saveShopSettings(patch: Partial<ShopSettings>) {
   const { error } = await db().from("anet_settings").update(patch).eq("id", 1);
+  if (error) throw error;
+}
+
+/** Afzender en meldingsadres van de automatische mails (alleen voor beheerders leesbaar). */
+export type MailSettings = {
+  from_email: string;
+  from_name: string;
+  reply_to: string | null;
+  notify_email: string | null;
+};
+
+export async function fetchMailSettings(): Promise<MailSettings> {
+  const { data, error } = await db()
+    .from("anet_mail_settings")
+    .select("from_email, from_name, reply_to, notify_email")
+    .eq("id", 1)
+    .single();
+  if (error) throw error;
+  return data as MailSettings;
+}
+
+export async function saveMailSettings(patch: Partial<MailSettings>) {
+  const { error } = await db().from("anet_mail_settings").update(patch).eq("id", 1);
   if (error) throw error;
 }
 

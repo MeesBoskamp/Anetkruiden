@@ -9,7 +9,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const DEFAULT_URL = "https://yelbybdesdjsynzdfrit.supabase.co";
 const DEFAULT_PUBLISHABLE_KEY = "sb_publishable_t8LtctvQxhf2X24nyq80qQ_Ah7uzZgB";
 
-const SUPABASE_URL = (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || DEFAULT_URL;
+export const SUPABASE_URL =
+  (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || DEFAULT_URL;
 const SUPABASE_PUBLISHABLE_KEY =
   (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] as string | undefined) ||
   DEFAULT_PUBLISHABLE_KEY;

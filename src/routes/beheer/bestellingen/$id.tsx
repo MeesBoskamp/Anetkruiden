@@ -31,6 +31,7 @@ import {
   ORDER_STATUSES,
   STATUS_HELP,
   STATUS_LABEL,
+  EMAIL_LABEL,
   updateOrder,
   type OrderStatus,
 } from "@/lib/admin/api";
@@ -96,7 +97,7 @@ function BestellingDetail() {
     );
   }
 
-  const { order, events } = query.data;
+  const { order, events, emails } = query.data;
   const address = [
     order.company_name,
     `${order.first_name} ${order.last_name}`,
@@ -310,6 +311,43 @@ function BestellingDetail() {
                 Opslaan
               </button>
             </form>
+          </Panel>
+
+          {/* Mails */}
+          <Panel
+            title="Mails"
+            description="Automatische mails bij deze bestelling. De verzendmail gaat 10 minuten na “Verzonden” weg, zodat je de track-and-tracecode nog kunt invullen."
+          >
+            {emails.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nog geen mails.</p>
+            ) : (
+              <ul className="divide-y divide-border text-sm">
+                {emails.map((m) => (
+                  <li
+                    key={m.id}
+                    className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                  >
+                    <span className="font-medium">{EMAIL_LABEL[m.kind] ?? m.kind}</span>
+                    <span
+                      className={
+                        m.status === "mislukt" ? "text-destructive" : "text-muted-foreground"
+                      }
+                      title={m.last_error ?? undefined}
+                    >
+                      {m.status === "verstuurd" && m.sent_at
+                        ? `verstuurd ${formatDateTime(m.sent_at)}`
+                        : m.status === "wachten"
+                          ? "wacht op verzending"
+                          : m.status === "bezig"
+                            ? "wordt verstuurd"
+                            : m.status === "mislukt"
+                              ? "mislukt, wordt opnieuw geprobeerd"
+                              : `niet verstuurd${m.last_error ? `: ${m.last_error}` : ""}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
 
           {/* Historie */}
