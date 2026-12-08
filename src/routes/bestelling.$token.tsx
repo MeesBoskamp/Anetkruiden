@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 
+import { createMollieCheckout } from "@/lib/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { useTr } from "@/lib/i18n";
 import { fetchPaymentInfo, formatIban } from "@/lib/shop";
@@ -24,11 +26,18 @@ export const Route = createFileRoute("/bestelling/$token")({
 function Bestelling() {
   const { token } = Route.useParams();
   const tr = useTr();
+  const createCheckout = useServerFn(createMollieCheckout);
   const info = useQuery({
     queryKey: ["payment-info", token],
     queryFn: () => fetchPaymentInfo(token),
-    // Even opnieuw kijken, zodat "betaald" verschijnt als ik de betaling heb afgevinkt.
-    refetchInterval: 60_000,
+    // Na de terugkeer van Mollie verschijnt een gewijzigde betaalstatus zo automatisch.
+    refetchInterval: 10_000,
+  });
+  const mollie = useMutation({
+    mutationFn: async () => {
+      const result = await createCheckout({ data: { token, origin: window.location.origin } });
+      window.location.assign(result.checkoutUrl);
+    },
   });
 
   if (info.isPending) {
@@ -60,6 +69,7 @@ function Bestelling() {
   const o = info.data;
   const open = o.status === "aangemaakt";
   const cancelled = o.status === "geannuleerd";
+  const mollieOrder = o.payment_provider === "mollie";
 
   return (
     <Shell>
@@ -68,29 +78,75 @@ function Bestelling() {
       </p>
       <h1 className="display mt-4 text-5xl sm:text-7xl">
         {cancelled
-          ? tr({ nl: "Bestelling geannuleerd", en: "Order cancelled" })
-          : open
-            ? tr({ nl: `Bedankt, ${o.first_name}!`, en: `Thank you, ${o.first_name}!` })
-            : tr({ nl: "Betaling ontvangen", en: "Payment received" })}
+          ? mollieOrder
+            ? tr({ nl: "Betaling niet voltooid", en: "Payment not completed" })
+            : tr({ nl: "Bestelling geannuleerd", en: "Order cancelled" })
+          : open && mollieOrder
+            ? tr({ nl: "Betaling wordt gecontroleerd", en: "Checking your payment" })
+            : open
+              ? tr({ nl: `Bedankt, ${o.first_name}!`, en: `Thank you, ${o.first_name}!` })
+              : tr({ nl: "Betaling ontvangen", en: "Payment received" })}
       </h1>
       <p className="mt-6 max-w-2xl text-lg">
         {cancelled
-          ? tr({
-              nl: "Deze bestelling is geannuleerd. Neem contact met me op als dit niet klopt.",
-              en: "This order was cancelled. Contact me if this is not right.",
-            })
-          : open
+          ? mollieOrder
             ? tr({
-                nl: "Je bestelling staat klaar. Betaal hieronder, dan pak ik hem zo snel mogelijk voor je in.",
-                en: "Your order is ready. Pay below and I'll pack it as soon as possible.",
+                nl: "De Mollie-betaling is mislukt, geannuleerd of verlopen. De gereserveerde voorraad is vrijgegeven. Heb je toch betaald? Neem dan contact met me op.",
+                en: "The Mollie payment failed, was cancelled or expired. Your reserved stock has been released. Paid anyway? Please contact me.",
               })
+            : tr({
+                nl: "Deze bestelling is geannuleerd. Neem contact met me op als dit niet klopt.",
+                en: "This order was cancelled. Contact me if this is not right.",
+              })
+          : open
+            ? mollieOrder
+              ? tr({
+                  nl: "Mollie heeft je betaling nog niet definitief bevestigd. Deze pagina werkt zichzelf bij. Je kunt ook opnieuw naar de beveiligde Mollie-checkout gaan.",
+                  en: "Mollie has not finally confirmed your payment yet. This page refreshes automatically. You can also return to Mollie's secure checkout.",
+                })
+              : tr({
+                  nl: "Je bestelling staat klaar. Betaal hieronder, dan pak ik hem zo snel mogelijk voor je in.",
+                  en: "Your order is ready. Pay below and I'll pack it as soon as possible.",
+                })
             : tr({
                 nl: "Je betaling is binnen. Ik pak je bestelling zo snel mogelijk in en verstuur hem.",
                 en: "Your payment is in. I'll pack and ship your order as soon as possible.",
               })}
       </p>
 
-      {open && (
+      {open && mollieOrder && (
+        <section className="mt-12 max-w-xl border border-ink p-6">
+          <h2 className="font-display text-3xl font-extrabold uppercase">
+            {tr({ nl: "Betalen met Mollie", en: "Pay with Mollie" })}
+          </h2>
+          <p className="mt-3">
+            {tr({
+              nl: "Gebruik de knop om je openstaande testbetaling bij Mollie te openen. Dezelfde bestelling en hetzelfde bedrag worden opnieuw gebruikt.",
+              en: "Use the button to open your pending Mollie test payment. The same order and amount are reused.",
+            })}
+          </p>
+          <button
+            type="button"
+            className="btn btn-dark mt-6"
+            disabled={mollie.isPending}
+            onClick={() => mollie.mutate()}
+          >
+            {mollie.isPending
+              ? tr({ nl: "Mollie openen…", en: "Opening Mollie…" })
+              : tr({ nl: "Naar Mollie", en: "Go to Mollie" })}
+          </button>
+          {mollie.error && (
+            <p role="alert" className="mt-4 border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              {tr({
+                nl: "Mollie kan nu niet worden geopend. Probeer het zo nog eens.",
+                en: "Mollie cannot be opened right now. Please try again shortly.",
+              })}
+            </p>
+          )}
+        </section>
+      )}
+
+      {open && !mollieOrder && (
         <p className="mt-4 max-w-2xl border-l-4 border-oak bg-cream px-4 py-3 text-sm">
           {tr({
             nl: "Je krijgt ook een mail met deze gegevens en een link naar deze pagina. Niets ontvangen? Kijk dan even in je spam.",
@@ -108,7 +164,7 @@ function Bestelling() {
         </p>
       )}
 
-      {open && (
+      {open && !mollieOrder && (
         <div className="mt-12 grid gap-6 lg:grid-cols-2">
           {o.tikkie_url && (
             <section className="border border-ink p-6">

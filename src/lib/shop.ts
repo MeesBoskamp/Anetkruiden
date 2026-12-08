@@ -196,6 +196,8 @@ export type PaymentInfo = {
   account_name: string | null;
   /** Uiterste betaaldatum (daarna wordt de bestelling automatisch geannuleerd). */
   pay_before?: string | null;
+  /** Bij Mollie verbergt de bestelpagina de oude handmatige betaalinstructies. */
+  payment_provider: string | null;
 };
 
 export async function fetchPaymentInfo(token: string): Promise<PaymentInfo | null> {
@@ -204,7 +206,27 @@ export async function fetchPaymentInfo(token: string): Promise<PaymentInfo | nul
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("anet_order_payment_info", { token });
   if (error) throw error;
-  return (data as PaymentInfo | null) ?? null;
+  const info = (data as Omit<PaymentInfo, "payment_provider"> | null) ?? null;
+  if (!info) return null;
+
+  // De bestaande publieke RPC blijft ongewijzigd; de bestel-functie levert alleen de provider.
+  // Ondersteunt een oudere functieversie dit nog niet, dan blijft de oude weergave werken.
+  let paymentProvider: string | null = null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/anet-bestellen`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "mollie-order-info", token }),
+    });
+    if (res.ok) {
+      const providerData = (await res.json()) as { payment_provider?: unknown };
+      paymentProvider =
+        typeof providerData.payment_provider === "string" ? providerData.payment_provider : null;
+    }
+  } catch {
+    // De betaalgegevens uit de RPC blijven beschikbaar als de provider niet kan worden geladen.
+  }
+  return { ...info, payment_provider: paymentProvider };
 }
 
 /** Leesbare foutmelding voor de klant (de database geeft al Nederlandse meldingen). */

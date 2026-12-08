@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { ProductMedia } from "@/components/site/ProductMedia";
 import { Turnstile, type TurnstileHandle } from "@/components/site/Turnstile";
+import { createMollieCheckout } from "@/lib/checkout.functions";
 import { findProduct, useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
@@ -39,8 +41,7 @@ type Form = typeof EMPTY;
 
 function Afrekenen() {
   const tr = useTr();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
+  const createCheckout = useServerFn(createMollieCheckout);
   const catalog = useCatalog();
   const cart = useCart();
   const { settings, loading } = useShopSettings();
@@ -63,8 +64,8 @@ function Afrekenen() {
   const orderable = lines.length > 0 && lines.every((l) => l.product.id);
 
   const order = useMutation({
-    mutationFn: () =>
-      placeOrder(
+    mutationFn: async () => {
+      const token = await placeOrder(
         {
           ...form,
           phone: form.phone || undefined,
@@ -75,12 +76,16 @@ function Afrekenen() {
         lines.map((l) => ({ product_id: l.product.id!, quantity: l.qty })),
         website,
         turnstileToken,
-      ),
-    onSuccess: async (token) => {
+      );
+      const payment = await createCheckout({
+        data: { token, origin: window.location.origin },
+      });
+      return payment.checkoutUrl;
+    },
+    onSuccess: (checkoutUrl) => {
       cart.clear();
       cart.setOpen(false);
-      await qc.invalidateQueries({ queryKey: ["catalog"] });
-      navigate({ to: "/bestelling/$token", params: { token } });
+      window.location.assign(checkoutUrl);
     },
     onError: (err) => {
       setError(checkoutError(err));
@@ -313,8 +318,8 @@ function Afrekenen() {
           )}
           <p className="text-sm">
             {tr({
-              nl: "Na het bestellen betaal je met Tikkie (iDEAL) of per overboeking. Ik verstuur je bestelling zodra de betaling binnen is.",
-              en: "After ordering you pay with Tikkie (iDEAL) or by bank transfer. I ship as soon as the payment is in.",
+              nl: "Je gaat nu naar de beveiligde testomgeving van Mollie. Daar kun je de beschikbare betaalmethoden gebruiken; er worden nog geen echte betalingen uitgevoerd.",
+              en: "You'll now go to Mollie's secure test environment. No real payments are taken yet.",
             })}
           </p>
           <label className="flex items-start gap-3 text-sm">
@@ -359,8 +364,8 @@ function Afrekenen() {
             className="btn btn-dark w-full disabled:cursor-not-allowed disabled:opacity-50"
           >
             {order.isPending
-              ? tr({ nl: "Bezig…", en: "Placing order…" })
-              : tr({ nl: "Bestellen met betaalverplichting", en: "Order with obligation to pay" })}
+              ? tr({ nl: "Mollie-checkout voorbereiden…", en: "Preparing Mollie Checkout…" })
+              : tr({ nl: "Bestellen en betalen met Mollie", en: "Order and pay with Mollie" })}
           </button>
         </aside>
       </form>

@@ -26,6 +26,8 @@ import { Route as BeheerVoorraadRouteImport } from './routes/beheer/voorraad'
 import { Route as BeheerWachtwoordRouteImport } from './routes/beheer/wachtwoord'
 import { Route as BestellingTokenRouteImport } from './routes/bestelling.$token'
 import { Route as ProductenSlugRouteImport } from './routes/producten/$slug'
+import { Route as ApiPublicMollieStatusRouteImport } from './routes/api/public/mollie-status'
+import { Route as ApiPublicMollieWebhookRouteImport } from './routes/api/public/mollie-webhook'
 import { Route as BeheerBestellingenIndexRouteImport } from './routes/beheer/bestellingen/index'
 import { Route as BeheerBestellingenIdRouteImport } from './routes/beheer/bestellingen/$id'
 import { Route as BeheerProductenIndexRouteImport } from './routes/beheer/producten/index'
@@ -116,6 +118,16 @@ const ProductenSlugRoute = ProductenSlugRouteImport.update({
   path: '/producten/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMollieStatusRoute = ApiPublicMollieStatusRouteImport.update({
+  id: '/api/public/mollie-status',
+  path: '/api/public/mollie-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMollieWebhookRoute = ApiPublicMollieWebhookRouteImport.update({
+  id: '/api/public/mollie-webhook',
+  path: '/api/public/mollie-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BeheerBestellingenIndexRoute = BeheerBestellingenIndexRouteImport.update({
   id: '/bestellingen/',
   path: '/bestellingen/',
@@ -155,6 +167,8 @@ export interface FileRoutesByFullPath {
   '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer/': typeof BeheerIndexRoute
+  '/api/public/mollie-status': typeof ApiPublicMollieStatusRoute
+  '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
   '/beheer/producten/$id': typeof BeheerProductenIdRoute
   '/beheer/bestellingen/': typeof BeheerBestellingenIndexRoute
@@ -177,6 +191,8 @@ export interface FileRoutesByTo {
   '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer': typeof BeheerIndexRoute
+  '/api/public/mollie-status': typeof ApiPublicMollieStatusRoute
+  '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
   '/beheer/producten/$id': typeof BeheerProductenIdRoute
   '/beheer/bestellingen': typeof BeheerBestellingenIndexRoute
@@ -201,6 +217,8 @@ export interface FileRoutesById {
   '/bestelling/$token': typeof BestellingTokenRoute
   '/producten/$slug': typeof ProductenSlugRoute
   '/beheer/': typeof BeheerIndexRoute
+  '/api/public/mollie-status': typeof ApiPublicMollieStatusRoute
+  '/api/public/mollie-webhook': typeof ApiPublicMollieWebhookRoute
   '/beheer/bestellingen/$id': typeof BeheerBestellingenIdRoute
   '/beheer/producten/$id': typeof BeheerProductenIdRoute
   '/beheer/bestellingen/': typeof BeheerBestellingenIndexRoute
@@ -226,6 +244,8 @@ export interface FileRouteTypes {
     | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer/'
+    | '/api/public/mollie-status'
+    | '/api/public/mollie-webhook'
     | '/beheer/bestellingen/$id'
     | '/beheer/producten/$id'
     | '/beheer/bestellingen/'
@@ -248,6 +268,8 @@ export interface FileRouteTypes {
     | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer'
+    | '/api/public/mollie-status'
+    | '/api/public/mollie-webhook'
     | '/beheer/bestellingen/$id'
     | '/beheer/producten/$id'
     | '/beheer/bestellingen'
@@ -271,6 +293,8 @@ export interface FileRouteTypes {
     | '/bestelling/$token'
     | '/producten/$slug'
     | '/beheer/'
+    | '/api/public/mollie-status'
+    | '/api/public/mollie-webhook'
     | '/beheer/bestellingen/$id'
     | '/beheer/producten/$id'
     | '/beheer/bestellingen/'
@@ -291,6 +315,8 @@ export interface RootRouteChildren {
   ApiFoutRoute: typeof ApiFoutRoute
   BestellingTokenRoute: typeof BestellingTokenRoute
   ProductenSlugRoute: typeof ProductenSlugRoute
+  ApiPublicMollieStatusRoute: typeof ApiPublicMollieStatusRoute
+  ApiPublicMollieWebhookRoute: typeof ApiPublicMollieWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -414,6 +440,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductenSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/mollie-status': {
+      id: '/api/public/mollie-status'
+      path: '/api/public/mollie-status'
+      fullPath: '/api/public/mollie-status'
+      preLoaderRoute: typeof ApiPublicMollieStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mollie-webhook': {
+      id: '/api/public/mollie-webhook'
+      path: '/api/public/mollie-webhook'
+      fullPath: '/api/public/mollie-webhook'
+      preLoaderRoute: typeof ApiPublicMollieWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/beheer/bestellingen/': {
       id: '/beheer/bestellingen/'
       path: '/bestellingen'
@@ -485,6 +525,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFoutRoute: ApiFoutRoute,
   BestellingTokenRoute: BestellingTokenRoute,
   ProductenSlugRoute: ProductenSlugRoute,
+  ApiPublicMollieStatusRoute: ApiPublicMollieStatusRoute,
+  ApiPublicMollieWebhookRoute: ApiPublicMollieWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

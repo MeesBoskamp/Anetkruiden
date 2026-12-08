@@ -24,6 +24,7 @@ export type MailOrder = {
   city: string;
   customer_note: string | null;
   payer_name: string | null;
+  payment_provider: string | null;
   subtotal_cents: number;
   shipping_cents: number;
   total_cents: number;
@@ -146,6 +147,17 @@ const CUSTOMER_FOOTER =
   "Je krijgt deze mail omdat je bij ANET (anetkruiden.nl) hebt besteld. Vragen? Beantwoord deze mail gewoon.";
 
 function paymentBlock(order: MailOrder, ctx: MailContext): { html: string; text: string } {
+  if (order.payment_provider === "mollie") {
+    const url = orderUrl(order, ctx);
+    return {
+      html:
+        p(
+          `<strong>Veilig betalen met Mollie:</strong> open je bestelling en kies voor Mollie om je betaling af te ronden of de status te controleren.`,
+        ) + button(url, "Betalen via Mollie"),
+      text: `Veilig betalen met Mollie: open je bestelling en kies voor Mollie om je betaling af te ronden of de status te controleren.\n${url}`,
+    };
+  }
+
   const html: string[] = [];
   const text: string[] = [];
   if (ctx.tikkieUrl) {

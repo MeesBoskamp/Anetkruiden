@@ -428,7 +428,12 @@ function BestellingDetail() {
 
           {/* Betaling */}
           <Panel title="Betaling">
-            {order.status === "aangemaakt" && (
+            {order.status === "aangemaakt" && order.payment_provider === "mollie" && (
+              <p className="mb-5 border-b border-border pb-5 text-sm">
+                Deze testbetaling wordt automatisch bijgewerkt zodra Mollie de status doorgeeft.
+              </p>
+            )}
+            {order.status === "aangemaakt" && order.payment_provider !== "mollie" && (
               <div className="mb-5 space-y-2 border-b border-border pb-5">
                 <p className="text-sm">
                   Zie je een betaling van <strong>{formatPrice(order.total_cents)}</strong> van{" "}
@@ -511,7 +516,7 @@ function BestellingDetail() {
           <AlertDialogTitle>Bestelling annuleren?</AlertDialogTitle>
           <AlertDialogDescription>
             De producten gaan terug in de voorraad. Een eventuele terugbetaling regel je apart
-            (bijv. via Tikkie of een overboeking). Je kunt de bestelling later heropenen.
+            (bijv. via Mollie of een overboeking). Je kunt de bestelling later heropenen.
           </AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-none">Terug</AlertDialogCancel>

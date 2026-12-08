@@ -2,7 +2,7 @@
 // Wordt aangeroepen door de database (pg_net) zodra er een mail klaarstaat, en elke 5 minuten
 // door pg_cron. Neemt geen invoer aan: hij verwerkt alleen wat al in de wachtrij staat.
 // Geheimen (Supabase-secrets, nooit in de code): BREVO_API_KEY.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 import { buildMail, type MailKind, type MailOrder } from "./anet-mail-templates.ts";
 
@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
 });
 
 async function finish(
-  db: ReturnType<typeof createClient>,
+  db: SupabaseClient<any>,
   id: string,
   status: "verstuurd" | "mislukt" | "overgeslagen",
   error: string | null,

@@ -24,6 +24,7 @@ const order: MailOrder = {
   city: "Naarden",
   customer_note: null,
   payer_name: null,
+  payment_provider: null,
   subtotal_cents: 2450,
   shipping_cents: 0,
   total_cents: 2450,
@@ -67,6 +68,14 @@ describe("automatische mails", () => {
     const mail = buildMail("herinnering", order, { ...ctx, tikkieUrl: null });
     expect(mail.text).not.toContain("Tikkie");
     expect(mail.text).toContain("Overmaken:");
+  });
+
+  it("Mollie-bestellingen krijgen geen Tikkie- of overboekingsinstructies", () => {
+    const mail = buildMail("bestelling_ontvangen", { ...order, payment_provider: "mollie" }, ctx);
+    expect(mail.text).toContain("Veilig betalen met Mollie");
+    expect(mail.text).not.toContain("Tikkie");
+    expect(mail.text).not.toContain("Overmaken:");
+    expect(mail.html).toContain("Betalen via Mollie");
   });
 
   it("testbestellingen zijn herkenbaar", () => {
