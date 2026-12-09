@@ -32,7 +32,6 @@ function Privacy() {
           Gegevens die je invult bij een bestelling: naam, adres, e-mailadres en eventueel je
           telefoonnummer.
         </li>
-        <li>Als je dat invult: de naam op je bankrekening, zodat ik je betaling kan herkennen.</li>
         <li>Je taalvoorkeur en winkelmand, bewaard in je eigen browser.</li>
       </ul>
       <h2>Waarvoor ik ze gebruik</h2>
@@ -43,9 +42,10 @@ function Privacy() {
       <h2>Met wie ik gegevens deel</h2>
       <p>
         Ik verkoop je gegevens nooit. Ik gebruik een paar diensten om de webshop te laten werken:
-        Cloudflare (hosting van de website) en Supabase (de database waarin bestellingen staan).
-        Betaal je met een Tikkie of een overboeking, dan verwerkt jouw en mijn bank de betaling.
-        Voor het versturen geef ik je naam en adres door aan de vervoerder.
+        Cloudflare (hosting van de website), Supabase (de database waarin bestellingen staan) en
+        Brevo (het versturen van mails over je bestelling). Je betaling verloopt via Mollie; Mollie
+        krijgt daarvoor je bestelnummer en het bedrag, en verwerkt je betaalgegevens zelf. Voor het
+        versturen geef ik je naam en adres door aan de vervoerder.
       </p>
       <h2>Bewaartermijn</h2>
       <p>

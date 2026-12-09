@@ -36,25 +36,25 @@ const order: MailOrder = {
 
 const ctx: MailContext = {
   siteUrl: "https://anetkruiden.nl",
-  iban: "NL91ABNA0417164300",
-  accountName: "A. van Driel",
-  tikkieUrl: "https://tikkie.me/pay/abc",
-  cancelDays: 7,
+  cancelDays: 2,
 };
 
 describe("automatische mails", () => {
-  it("bevestiging bevat bedrag, Tikkie, IBAN met kenmerk en de link naar de bestelling", () => {
-    const mail = buildMail("bestelling_ontvangen", order, ctx);
-    expect(mail.subject).toBe("Je bestelling ANET-1001 bij ANET");
+  it("betaalmail is de bevestiging met bedrag en producten", () => {
+    const mail = buildMail("betaald", order, ctx);
+    expect(mail.subject).toBe("Bedankt voor je bestelling ANET-1001");
     expect(mail.text).toContain("€ 24,50");
-    expect(mail.text).toContain("https://tikkie.me/pay/abc");
-    expect(mail.text).toContain("NL91 ABNA 0417 1643 00");
-    expect(mail.text).toContain("kenmerk ANET-1001");
-    expect(mail.text).toContain("binnen 7 dagen");
-    expect(mail.html).toContain(
+    expect(mail.text).toContain("Kamille");
+  });
+
+  it("herinnering linkt naar de bestelpagina om bij Mollie te betalen", () => {
+    const mail = buildMail("herinnering", order, ctx);
+    expect(mail.text).toContain(
       "https://anetkruiden.nl/bestelling/11111111-2222-3333-4444-555555555555",
     );
-    expect(mail.text).toContain("Verzendkosten: gratis");
+    expect(mail.text).toContain("binnen 2 dagen");
+    expect(mail.html).toContain("Mollie");
+    expect(mail.text).not.toMatch(/Tikkie|IBAN|Overmaken/);
   });
 
   it("zet klantgegevens veilig in de HTML", () => {
@@ -62,20 +62,6 @@ describe("automatische mails", () => {
     expect(mail.html).toContain("de &lt;Vries&gt;");
     expect(mail.html).not.toContain("de <Vries>");
     expect(mail.html).toContain("/beheer/bestellingen/00000000-0000-0000-0000-000000000001");
-  });
-
-  it("zonder Tikkie alleen overmaken", () => {
-    const mail = buildMail("herinnering", order, { ...ctx, tikkieUrl: null });
-    expect(mail.text).not.toContain("Tikkie");
-    expect(mail.text).toContain("Overmaken:");
-  });
-
-  it("Mollie-bestellingen krijgen geen Tikkie- of overboekingsinstructies", () => {
-    const mail = buildMail("bestelling_ontvangen", { ...order, payment_provider: "mollie" }, ctx);
-    expect(mail.text).toContain("Veilig betalen met Mollie");
-    expect(mail.text).not.toContain("Tikkie");
-    expect(mail.text).not.toContain("Overmaken:");
-    expect(mail.html).toContain("Betalen via Mollie");
   });
 
   it("testbestellingen zijn herkenbaar", () => {

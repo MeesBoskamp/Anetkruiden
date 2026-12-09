@@ -36,7 +36,6 @@ import {
   type OrderStatus,
 } from "@/lib/admin/api";
 import { formatPrice } from "@/lib/format";
-import { paymentReference } from "@/lib/shop";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/beheer/bestellingen/$id")({
@@ -428,39 +427,27 @@ function BestellingDetail() {
 
           {/* Betaling */}
           <Panel title="Betaling">
-            {order.status === "aangemaakt" && order.payment_provider === "mollie" && (
-              <p className="mb-5 border-b border-border pb-5 text-sm">
-                Deze testbetaling wordt automatisch bijgewerkt zodra Mollie de status doorgeeft.
-              </p>
-            )}
-            {order.status === "aangemaakt" && order.payment_provider !== "mollie" && (
-              <div className="mb-5 space-y-2 border-b border-border pb-5">
-                <p className="text-sm">
-                  Zie je een betaling van <strong>{formatPrice(order.total_cents)}</strong> van{" "}
-                  <strong>{order.payer_name ?? `${order.first_name} ${order.last_name}`}</strong> of
-                  met kenmerk <strong>{paymentReference(order.order_number)}</strong>? Vink hem dan
-                  af:
+            {order.status === "aangemaakt" && (
+              <div className="mb-5 space-y-3 border-b border-border pb-5 text-sm">
+                <p>
+                  {order.payment_provider === "mollie"
+                    ? "De klant is aan het betalen via Mollie. Zodra Mollie de betaling bevestigt, gaat de bestelling vanzelf op betaald."
+                    : "De klant heeft nog geen betaling gestart. De klant kan betalen via de link in de bestelpagina en de herinneringsmail."}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={adminBtn.primary}
-                    disabled={update.isPending}
-                    onClick={() => update.mutate({ status: "betaald", payment_provider: "tikkie" })}
-                  >
-                    Betaald via Tikkie
-                  </button>
-                  <button
-                    type="button"
-                    className={adminBtn.secondary}
-                    disabled={update.isPending}
-                    onClick={() =>
-                      update.mutate({ status: "betaald", payment_provider: "overboeking" })
-                    }
-                  >
-                    Betaald via overboeking
-                  </button>
-                </div>
+                <p className="text-muted-foreground">
+                  Op een andere manier betaald gekregen (bijvoorbeeld een overboeking van{" "}
+                  {formatPrice(order.total_cents)})? Zet hem dan zelf op betaald.
+                </p>
+                <button
+                  type="button"
+                  className={adminBtn.secondary}
+                  disabled={update.isPending}
+                  onClick={() =>
+                    update.mutate({ status: "betaald", payment_provider: "handmatig" })
+                  }
+                >
+                  Handmatig op betaald zetten
+                </button>
               </div>
             )}
             <dl className="space-y-3 text-sm">
@@ -472,7 +459,7 @@ function BestellingDetail() {
               )}
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Betalingskenmerk</dt>
-                <dd className="font-mono text-xs">{paymentReference(order.order_number)}</dd>
+                <dd className="font-mono text-xs">ANET-{order.order_number}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Betaald op</dt>

@@ -1,16 +1,22 @@
-// Plaatst bestellingen voor bezoekers en verwerkt Mollie-statussen in de bestaande administratie.
-// Bezoekers kunnen anet_place_order niet rechtstreeks aanroepen; deze functie doet dat met de
-// service-rol. Prijzen, voorraad en limieten bewaakt de database.
-// Geheimen (Supabase-secrets): TURNSTILE_SECRET_KEY en SUPABASE_SERVICE_ROLE_KEY.
-// Mollie-sleutels staan uitsluitend in de serveromgeving van de website, nooit in frontendcode.
+// Plaatst bestellingen voor bezoekers en regelt de betaling via Mollie.
+// - zonder action: bestelling plaatsen (anet_place_order met de service-rol, na Turnstile)
+// - action "betalen": Mollie-betaling voor een open bestelling aanmaken (of de lopende teruggeven)
+// - action "status": betaalstatus opnieuw bij Mollie ophalen (bestelpagina na terugkeer)
+// - ?mollie=webhook: Mollie meldt een statuswijziging (alleen een betaal-id; de status halen we zelf op)
+// Prijzen, voorraad en limieten bewaakt de database. Het bedrag komt altijd uit de bestelling.
+// Geheimen (Supabase-secrets): MOLLIE_API_KEY (test_… of live_…), TURNSTILE_SECRET_KEY (optioneel).
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 import {
   isMolliePaymentId,
   isMolliePaymentStatus,
-  MOLLIE_TEST_MODE,
+  MOLLIE_API,
+  mollieAmount,
   mollieAmountToCents,
+  mollieKeyMode,
+  mollieReturnOrigin,
   orderStatusForMollie,
+  paymentStillRunning,
   type AnetOrderStatus,
   type MolliePaymentStatus,
 } from "./mollie.ts";
@@ -21,9 +27,9 @@ const CORS = {
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
 };
 
-// Testfase: een vaste, openbare statusbrug op de stabile preview. Live betalingen staan uit.
-const MOLLIE_VERIFY_URL =
-  "https://project--910e06c7-cdd2-463a-9cad-82b49afb1d34-dev.lovable.app/api/public/mollie-status";
+// Vast, openbaar adres van deze functie; Mollie meldt hier elke statuswijziging.
+const WEBHOOK_URL =
+  "https://yelbybdesdjsynzdfrit.supabase.co/functions/v1/anet-bestellen?mollie=webhook";
 
 function reply(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -35,7 +41,8 @@ function reply(body: unknown, status = 200) {
 type Payload = {
   action?: unknown;
   token?: unknown;
-  paymentId?: unknown;
+  origin?: unknown;
+  lang?: unknown;
   customer?: unknown;
   items?: unknown;
   website?: unknown;
@@ -48,6 +55,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
 
+  const db = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false } },
+  );
+
+  // Mollie stuurt alleen "id=tr_…" (formulier). We vertrouwen het bericht niet en halen de
+  // betaling zelf op. Onbekende id's krijgen ook 200, anders blijft Mollie het opnieuw proberen.
+  if (new URL(req.url).searchParams.get("mollie") === "webhook") {
+    const form = await req.formData().catch(() => null);
+    const paymentId = form?.get("id");
+    if (!isMolliePaymentId(paymentId)) return new Response("ok");
+    const result = await syncPayment(db, paymentId);
+    return result.retry ? new Response("later", { status: 503 }) : new Response("ok");
+  }
+
   let payload: Payload;
   try {
     const raw = await req.text();
@@ -57,24 +80,14 @@ Deno.serve(async (req) => {
     return reply({ error: "Ongeldige aanvraag" }, 400);
   }
 
-  const db = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false } },
-  );
-
-  // Mollie-acties gebruiken geen Turnstile: ze wijzigen alleen op basis van een geheim
-  // besteltoken of een bij Mollie zelf opgehaalde, gecontroleerde betaling.
+  // Betaalacties gebruiken geen Turnstile: ze werken alleen met de geheime bestelcode en
+  // wijzigen niets op basis van wat de browser stuurt, alleen op basis van Mollie zelf.
   if (typeof payload.action === "string") {
     switch (payload.action) {
-      case "mollie-start":
-        return startMollie(db, payload.token);
-      case "mollie-sync":
-        return syncMollie(db, payload.paymentId);
-      case "mollie-cancel":
-        return cancelMollie(db, payload.token);
-      case "mollie-order-info":
-        return mollieOrderInfo(db, payload.token);
+      case "betalen":
+        return startPayment(db, payload.token, payload.origin, payload.lang);
+      case "status":
+        return refreshStatus(db, payload.token);
       default:
         return reply({ error: "Onbekende actie" }, 400);
     }
@@ -121,151 +134,212 @@ Deno.serve(async (req) => {
 });
 
 function validToken(token: unknown): token is string {
-  return typeof token === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token);
+  return (
+    typeof token === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)
+  );
 }
 
-async function startMollie(db: Db, token: unknown) {
-  if (!MOLLIE_TEST_MODE) return reply({ error: "Live betalingen zijn nog niet geactiveerd" }, 403);
-  if (!validToken(token)) return reply({ error: "Ongeldige bestelcode" }, 400);
-  const { data: order, error } = await db
-    .from("anet_orders")
-    .select("id, order_number, status, total_cents, payment_provider, payment_id")
-    .eq("access_token", token)
-    .maybeSingle();
-  if (error) return reply({ error: error.message }, 400);
-  if (!order) return reply({ error: "Bestelling niet gevonden" }, 404);
-  if (order.status !== "aangemaakt") {
-    return reply({ error: "Deze bestelling is niet meer open voor betaling" }, 400);
-  }
-  if (order.payment_provider && order.payment_provider !== "mollie") {
-    return reply({ error: "Deze bestelling gebruikt een andere betaalmethode" }, 400);
-  }
+/* ───────────────────────────── Mollie ───────────────────────────── */
 
-  const { error: updateError } = await db
-    .from("anet_orders")
-    .update({ payment_provider: "mollie", is_test: true })
-    .eq("id", order.id)
-    .eq("status", "aangemaakt");
-  if (updateError) return reply({ error: updateError.message }, 400);
-
-  return reply({ orderNumber: order.order_number, totalCents: order.total_cents });
-}
-
-async function mollieOrderInfo(db: Db, token: unknown) {
-  if (!validToken(token)) return reply({ error: "Ongeldige bestelcode" }, 400);
-  const { data, error } = await db
-    .from("anet_orders")
-    .select("payment_provider")
-    .eq("access_token", token)
-    .maybeSingle();
-  if (error) return reply({ error: error.message }, 400);
-  if (!data) return reply({ error: "Bestelling niet gevonden" }, 404);
-  return reply({ payment_provider: data.payment_provider });
-}
-
-async function cancelMollie(db: Db, token: unknown) {
-  if (!validToken(token)) return reply({ error: "Ongeldige bestelcode" }, 400);
-  // Alleen de houder van de geheime bestelcode kan zijn eigen nog betaalloze Mollie-order
-  // annuleren. De bestaande statustrigger zet de voorraad precies één keer terug.
-  const { error } = await db
-    .from("anet_orders")
-    .update({
-      status: "geannuleerd",
-      admin_note: "Mollie-checkout kon niet worden gestart; voorraad automatisch vrijgegeven.",
-    })
-    .eq("access_token", token)
-    .eq("status", "aangemaakt")
-    .eq("payment_provider", "mollie")
-    .is("payment_id", null);
-  if (error) return reply({ error: error.message }, 400);
-  return reply({ ok: true });
-}
-
-type VerifiedPayment = {
-  paymentId: string;
+type MolliePayment = {
+  id: string;
   status: MolliePaymentStatus;
-  orderNumber: number;
   amount: { currency: string; value: string };
+  metadata: { orderNumber?: unknown } | null;
+  _links?: { checkout?: { href?: string } };
 };
 
-async function verifiedMolliePayment(paymentId: unknown): Promise<VerifiedPayment | null> {
-  if (!isMolliePaymentId(paymentId)) return null;
-  const response = await fetch(MOLLIE_VERIFY_URL, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ paymentId }),
-  }).catch(() => null);
-  if (!response?.ok) return null;
-  const value = (await response.json().catch(() => null)) as Partial<VerifiedPayment> | null;
-  if (
-    !value ||
-    value.paymentId !== paymentId ||
-    !isMolliePaymentStatus(value.status) ||
-    !Number.isSafeInteger(value.orderNumber) ||
-    (value.orderNumber ?? 0) <= 0 ||
-    value.amount?.currency !== "EUR" ||
-    mollieAmountToCents(value.amount.value) === null
-  ) {
-    return null;
-  }
-  return value as VerifiedPayment;
+class MollieError extends Error {}
+
+function mollieKey(): string {
+  const key = Deno.env.get("MOLLIE_API_KEY")?.trim() ?? "";
+  if (!mollieKeyMode(key)) throw new MollieError("MOLLIE_API_KEY ontbreekt of is ongeldig");
+  return key;
 }
 
-async function syncMollie(db: Db, paymentId: unknown) {
-  if (!MOLLIE_TEST_MODE) return reply({ error: "Live betalingen zijn nog niet geactiveerd" }, 403);
-  if (!isMolliePaymentId(paymentId)) return reply({ error: "Ongeldig betaal-id" }, 400);
+async function mollie(
+  path: string,
+  init: { method?: "GET" | "POST"; body?: unknown; idempotencyKey?: string } = {},
+): Promise<MolliePayment> {
+  const response = await fetch(`${MOLLIE_API}/${path}`, {
+    method: init.method ?? "GET",
+    headers: {
+      authorization: `Bearer ${mollieKey()}`,
+      "content-type": "application/json",
+      ...(init.idempotencyKey ? { "idempotency-key": init.idempotencyKey } : {}),
+    },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    console.error(`Mollie ${path} [${response.status}]`, JSON.stringify(body));
+    throw new MollieError(`Mollie gaf een fout (${response.status})`);
+  }
+  if (
+    !body ||
+    !isMolliePaymentId(body.id) ||
+    !isMolliePaymentStatus(body.status) ||
+    body.amount?.currency !== "EUR" ||
+    mollieAmountToCents(body.amount?.value) === null
+  ) {
+    throw new MollieError("Onvolledig antwoord van Mollie");
+  }
+  return body as MolliePayment;
+}
 
-  // Vertrouw nooit het webhook-bericht: de status en het bedrag komen rechtstreeks van Mollie.
-  const payment = await verifiedMolliePayment(paymentId);
-  if (!payment) {
-    return reply({ error: "De betaalstatus kon niet bij Mollie worden gecontroleerd" }, 502);
+const ORDER_COLUMNS =
+  "id, order_number, status, total_cents, payment_provider, payment_id, paid_at, admin_note";
+
+async function orderByToken(db: Db, token: string) {
+  return await db.from("anet_orders").select(ORDER_COLUMNS).eq("access_token", token).maybeSingle();
+}
+
+/** Maakt een Mollie-betaling voor een open bestelling, of geeft de nog lopende betaling terug. */
+async function startPayment(db: Db, token: unknown, origin: unknown, lang: unknown) {
+  if (!validToken(token)) return reply({ error: "Ongeldige bestelcode" }, 400);
+  const { data: order, error } = await orderByToken(db, token);
+  if (error) return reply({ error: "De bestelling kon niet worden geladen" }, 500);
+  if (!order) return reply({ error: "Bestelling niet gevonden" }, 404);
+  if (order.status !== "aangemaakt") {
+    return reply(
+      { error: "Deze bestelling staat niet meer open voor betaling", status: order.status },
+      409,
+    );
   }
 
+  try {
+    // Loopt er al een betaling? Dan dezelfde checkout teruggeven in plaats van dubbel betalen.
+    if (isMolliePaymentId(order.payment_id)) {
+      const existing = await mollie(`payments/${order.payment_id}`);
+      if (existing.status === "paid") {
+        await applyPayment(db, existing);
+        return reply({ paid: true });
+      }
+      if (paymentStillRunning(existing.status) && existing._links?.checkout?.href) {
+        return reply({ checkoutUrl: existing._links.checkout.href });
+      }
+    }
+
+    const key = mollieKey();
+    const payment = await mollie("payments", {
+      method: "POST",
+      // Zelfde bestelling en zelfde vorige poging = dezelfde betaling (dubbel klikken).
+      idempotencyKey: `anet-${order.order_number}-${order.payment_id ?? "eerste"}`,
+      body: {
+        amount: { currency: "EUR", value: mollieAmount(order.total_cents) },
+        description: `ANET bestelling ${order.order_number}`,
+        redirectUrl: `${mollieReturnOrigin(origin)}/bestelling/${token}`,
+        webhookUrl: WEBHOOK_URL,
+        locale: lang === "en" ? "en_US" : "nl_NL",
+        metadata: { orderNumber: order.order_number },
+      },
+    });
+    const checkoutUrl = payment._links?.checkout?.href;
+    if (!checkoutUrl) throw new MollieError("Mollie gaf geen betaallink terug");
+
+    const { error: updateError } = await db
+      .from("anet_orders")
+      .update({
+        payment_provider: "mollie",
+        payment_id: payment.id,
+        is_test: mollieKeyMode(key) === "test",
+      })
+      .eq("id", order.id)
+      .eq("status", "aangemaakt");
+    if (updateError) console.error("Betaal-id opslaan mislukt", updateError.message);
+
+    return reply({ checkoutUrl });
+  } catch (err) {
+    console.error("Mollie-betaling starten mislukt", err instanceof Error ? err.message : err);
+    return reply({ error: "Betalen kan op dit moment niet. Probeer het zo nog eens." }, 502);
+  }
+}
+
+/** Bestelpagina na terugkeer van Mollie: status bij Mollie ophalen (voor als de webhook later is). */
+async function refreshStatus(db: Db, token: unknown) {
+  if (!validToken(token)) return reply({ error: "Ongeldige bestelcode" }, 400);
+  const { data: order, error } = await orderByToken(db, token);
+  if (error) return reply({ error: "De bestelling kon niet worden geladen" }, 500);
+  if (!order) return reply({ error: "Bestelling niet gevonden" }, 404);
+  if (order.status !== "aangemaakt" || !isMolliePaymentId(order.payment_id)) {
+    return reply({ orderStatus: order.status, paymentStatus: null });
+  }
+  const result = await syncPayment(db, order.payment_id);
+  return reply({
+    orderStatus: result.orderStatus ?? order.status,
+    paymentStatus: result.paymentStatus ?? null,
+  });
+}
+
+type SyncResult = { retry?: boolean; orderStatus?: string; paymentStatus?: MolliePaymentStatus };
+
+async function syncPayment(db: Db, paymentId: string): Promise<SyncResult> {
+  let payment: MolliePayment;
+  try {
+    payment = await mollie(`payments/${paymentId}`);
+  } catch (err) {
+    console.error("Mollie-status ophalen mislukt", err instanceof Error ? err.message : err);
+    return { retry: true };
+  }
+  return await applyPayment(db, payment);
+}
+
+/** Verwerkt een bij Mollie opgehaalde betaling. Herhaalde meldingen veranderen niets nogmaals. */
+async function applyPayment(db: Db, payment: MolliePayment): Promise<SyncResult> {
+  const orderNumber = payment.metadata?.orderNumber;
+  if (typeof orderNumber !== "number" || !Number.isSafeInteger(orderNumber)) {
+    return { paymentStatus: payment.status };
+  }
   const { data: order, error } = await db
     .from("anet_orders")
-    .select("id, status, total_cents, payment_id, paid_at, admin_note")
-    .eq("order_number", payment.orderNumber)
+    .select(ORDER_COLUMNS)
+    .eq("order_number", orderNumber)
     .maybeSingle();
-  if (error) return reply({ error: error.message }, 400);
-  if (!order) return reply({ ok: true, ignored: "onbekende bestelling" });
-  if (order.payment_id && order.payment_id !== payment.paymentId) {
-    return reply({ ok: true, ignored: "bestelling heeft al een andere betaling" });
-  }
+  if (error) return { retry: true };
+  if (!order) return { paymentStatus: payment.status };
+
   if (mollieAmountToCents(payment.amount.value) !== order.total_cents) {
-    return reply({ error: "Het Mollie-bedrag komt niet overeen met de bestelling" }, 400);
+    console.error(`Bedrag van ${payment.id} wijkt af van bestelling ${orderNumber}`);
+    return { paymentStatus: payment.status, orderStatus: order.status };
   }
 
   const current = order.status as AnetOrderStatus;
   const next = orderStatusForMollie(current, payment.status);
-  const patch: Record<string, unknown> = {
-    payment_provider: "mollie",
-    payment_id: payment.paymentId,
-    is_test: true,
-  };
+  const patch: Record<string, unknown> = {};
 
-  if (payment.status === "paid" && !order.paid_at) patch.paid_at = new Date().toISOString();
-  if (next) patch.status = next;
-  if (next === "geannuleerd") {
-    patch.admin_note = `Mollie-betaling ${payment.status}; voorraad automatisch vrijgegeven.`;
-  }
-  if (payment.status === "paid" && current === "geannuleerd") {
-    // Geen automatische heropening: alleen een beheerder kan de voorraad en terugbetaling beoordelen.
-    patch.admin_note = [
-      order.admin_note,
-      "Mollie-betaling ontvangen ná annulering. Controleer handmatig terugbetaling of opnieuw reserveren van voorraad.",
-    ]
-      .filter(Boolean)
-      .join("\n");
+  if (next === "betaald") {
+    patch.status = "betaald";
+    patch.payment_provider = "mollie";
+    patch.payment_id = payment.id;
+    patch.paid_at = new Date().toISOString();
+  } else if (payment.status === "paid" && order.payment_id !== payment.id) {
+    // Betaald terwijl de bestelling al geannuleerd of al (met een andere betaling) betaald is.
+    const note = `Mollie-betaling ${payment.id} ontvangen terwijl de bestelling "${current}" was. Controleer of terugbetalen nodig is.`;
+    if (!(order.admin_note ?? "").includes(payment.id)) {
+      patch.admin_note = [order.admin_note, note].filter(Boolean).join("\n");
+    }
+  } else if (payment.status === "paid" && current === "geannuleerd") {
+    const note = `Mollie-betaling ${payment.id} kwam binnen ná annulering. Controleer of terugbetalen nodig is.`;
+    if (!(order.admin_note ?? "").includes(note)) {
+      patch.admin_note = [order.admin_note, note].filter(Boolean).join("\n");
+    }
   }
 
-  // De statusvoorwaarde maakt gelijktijdige en herhaalde webhooks idempotent. De bestaande
-  // databasetrigger boekt voorraad uitsluitend bij een echte statusovergang.
+  if (Object.keys(patch).length === 0) {
+    return { paymentStatus: payment.status, orderStatus: current };
+  }
+
+  // De statusvoorwaarde maakt gelijktijdige en herhaalde meldingen idempotent. De databasetrigger
+  // boekt voorraad en zet mails klaar, alleen bij een echte statusovergang.
   const { error: updateError } = await db
     .from("anet_orders")
     .update(patch)
     .eq("id", order.id)
     .eq("status", current);
-  if (updateError) return reply({ error: updateError.message }, 400);
-
-  return reply({ ok: true, paymentStatus: payment.status, orderStatus: next ?? current });
+  if (updateError) {
+    console.error("Bestelling bijwerken mislukt", updateError.message);
+    return { retry: true };
+  }
+  return { paymentStatus: payment.status, orderStatus: next ?? current };
 }

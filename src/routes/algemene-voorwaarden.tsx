@@ -32,8 +32,10 @@ function Terms() {
       </p>
       <h2>2. Bestelling en betaling</h2>
       <p>
-        Na je bestelling zie je de betaalgegevens. Je betaalt met een Tikkie of via een
-        bankoverschrijving. Ik verstuur je bestelling zodra je betaling binnen is.
+        Je betaalt direct bij het bestellen, via de beveiligde betaalpagina van Mollie (bijvoorbeeld
+        met iDEAL). Je bestelling is definitief zodra je betaling binnen is; daarna krijg je een
+        bevestiging per mail. Rond je de betaling niet af, dan vervalt de bestelling na twee dagen.
+        Ik verstuur je bestelling zodra je betaling binnen is.
       </p>
       <h2>3. Levering</h2>
       <p>

@@ -143,7 +143,7 @@ Beslissing: [ ] Lovable [x] Cloudflare, reden: volledige controle en snelle CDN;
 - [x] Winkelmand (lokaal opgeslagen, aanpasbaar; max. 5 per product)
 - [x] Checkout (`/afrekenen`): adres, verzendkosten uit Beheer > Instellingen, prijzen server-side (`anet_place_order`)
 - [x] Tijdelijke betaling (kerst 2026): één Tikkie met open bedrag + QR-code op de bedankpagina (`/bestelling/<code>`), plus overboeken met kenmerk ANET-<bestelnummer>; beheerder zet handmatig op betaald. Schakelaar "Bestellen aanzetten" in Beheer > Instellingen
-- [ ] Betaalintegratie (Mollie) via edge function; webhook zet order op "betaald" (uitgesteld)
+- [x] Betaalintegratie (Mollie) via edge function `anet-bestellen`; webhook zet order op "betaald" (2026-12-09, Tikkie en overboeken vervangen)
 - [ ] Orderbevestigingsmail naar klant en melding naar ondernemer
 - [ ] Testmodus doorlopen: gelukte betaling, mislukte betaling, geannuleerde betaling
 **Belangrijk:** prijzen altijd server-side herberekenen; nooit het bedrag uit de browser vertrouwen.
@@ -241,6 +241,7 @@ Sfeer: natuurlijk, vers, ambachtelijk, eerlijk.
 | 2026-12-06 | Site mag in Google: `noindex` weg, SEO-basis staat (titels, beschrijvingen, canonical, sitemap, structured data). Geen hreflang: NL en EN delen dezelfde URL (taalkeuze in de browser), dus Google indexeert de Nederlandse versie | Gevonden worden in Google |
 | 2026-12-06 | Voorbeeldteksten weg: FAQ, verzending/retour, algemene voorwaarden en privacy ingevuld met bekende feiten (Tikkie/overboeking, alleen NL, wettelijke bedenktijd); lege bedrijfsgegevens worden verborgen i.p.v. [haken]. SEO-titel en -omschrijving per product in de database | Live site zonder placeholders |
 | 2026-10-17 | Aanvullende pagina's 9 t/m 15 (FAQ, Verzending en retour, Juridisch, Blog, Reviews, 404, Bestelling volgen) opgenomen in de scope | Akkoord van de ondernemer |
+| 2026-12-09 | Mollie vervangt Tikkie/overboeken. Alles in edge function `anet-bestellen`, sleutel alleen als Supabase-secret `MOLLIE_API_KEY` (test_/live_ bepaalt de modus), webhook rechtstreeks naar de functie. Mislukte betaling = opnieuw proberen; onbetaald na 2 dagen geannuleerd. Mails pas bij betaling | Officieel live kunnen gaan |
 
 ## 12. Logboek
 

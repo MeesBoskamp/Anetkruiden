@@ -37,9 +37,6 @@ export type MailOrder = {
 
 export type MailContext = {
   siteUrl: string;
-  iban: string | null;
-  accountName: string | null;
-  tikkieUrl: string | null;
   /** Aantal dagen waarbinnen betaald moet zijn, of null als er niet automatisch geannuleerd wordt. */
   cancelDays: number | null;
 };
@@ -56,13 +53,6 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-export function formatIban(iban: string) {
-  return iban
-    .replace(/\s+/g, "")
-    .replace(/(.{4})/g, "$1 ")
-    .trim();
 }
 
 /** Link naar track-and-trace: een volledige link blijft staan, een PostNL-code wordt een PostNL-link. */
@@ -146,46 +136,25 @@ const testPrefix = (order: MailOrder) => (order.is_test ? "[TEST] " : "");
 const CUSTOMER_FOOTER =
   "Je krijgt deze mail omdat je bij ANET (anetkruiden.nl) hebt besteld. Vragen? Beantwoord deze mail gewoon.";
 
+/** Betaallink voor een nog openstaande bestelling: de bestelpagina opent de Mollie-checkout. */
 function paymentBlock(order: MailOrder, ctx: MailContext): { html: string; text: string } {
-  if (order.payment_provider === "mollie") {
-    const url = orderUrl(order, ctx);
-    return {
-      html:
-        p(
-          `<strong>Veilig betalen met Mollie:</strong> open je bestelling en kies voor Mollie om je betaling af te ronden of de status te controleren.`,
-        ) + button(url, "Betalen via Mollie"),
-      text: `Veilig betalen met Mollie: open je bestelling en kies voor Mollie om je betaling af te ronden of de status te controleren.\n${url}`,
-    };
-  }
-
-  const html: string[] = [];
-  const text: string[] = [];
-  if (ctx.tikkieUrl) {
-    html.push(
-      p(
-        `<strong>Betalen met Tikkie:</strong> open de Tikkie hieronder en vul precies <strong>${formatPrice(order.total_cents)}</strong> in. Dan weet ik welke bestelling het is.`,
-      ),
-    );
-    html.push(button(ctx.tikkieUrl, `Betaal ${formatPrice(order.total_cents)} met Tikkie`));
-    text.push(`Betalen met Tikkie (vul ${formatPrice(order.total_cents)} in): ${ctx.tikkieUrl}`);
-  }
-  if (ctx.iban && ctx.accountName) {
-    html.push(
-      p(
-        `<strong>${ctx.tikkieUrl ? "Of overmaken" : "Overmaken"}:</strong> ${formatPrice(order.total_cents)} naar ${escapeHtml(formatIban(ctx.iban))} t.n.v. ${escapeHtml(ctx.accountName)}, met kenmerk <strong>${reference(order)}</strong>.`,
-      ),
-    );
-    text.push(
-      `${ctx.tikkieUrl ? "Of overmaken" : "Overmaken"}: ${formatPrice(order.total_cents)} naar ${formatIban(ctx.iban)} t.n.v. ${ctx.accountName}, kenmerk ${reference(order)}`,
-    );
-  }
+  const url = orderUrl(order, ctx);
+  const html = [
+    p(
+      `Je kunt je betaling afronden via je bestelling. Daar ga je met één klik naar de beveiligde betaalpagina van Mollie (iDEAL en meer).`,
+    ),
+    button(url, `Betaal ${formatPrice(order.total_cents)}`),
+  ];
+  const text = [`Betaling afronden (${formatPrice(order.total_cents)}): ${url}`];
   if (ctx.cancelDays) {
     html.push(
       p(
-        `Graag binnen ${ctx.cancelDays} dagen betalen. Daarna vervalt de bestelling en gaan de producten terug in de winkel.`,
+        `Rond je betaling graag binnen ${ctx.cancelDays} dagen na je bestelling af. Daarna vervalt de bestelling en gaan de producten terug in de winkel.`,
       ),
     );
-    text.push(`Graag binnen ${ctx.cancelDays} dagen betalen; daarna vervalt de bestelling.`);
+    text.push(
+      `Graag binnen ${ctx.cancelDays} dagen na je bestelling betalen; daarna vervalt de bestelling.`,
+    );
   }
   return { html: html.join(""), text: text.join("\n") };
 }
@@ -238,7 +207,7 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
           "Herinnering",
           p(`Hoi ${name},`) +
             p(
-              `Ik zie dat je bestelling ${ref} nog niet betaald is. Misschien is het erbij ingeschoten? Hieronder staat nog een keer hoe je kunt betalen.`,
+              `Ik zie dat je bestelling ${ref} nog niet betaald is. Misschien is het erbij ingeschoten?`,
             ) +
             itemsTable(order) +
             pay.html +
@@ -252,7 +221,7 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
         text: [
           `Hoi ${order.first_name},`,
           "",
-          `Ik zie dat je bestelling ${ref} nog niet betaald is. Hieronder staat nog een keer hoe je kunt betalen.`,
+          `Ik zie dat je bestelling ${ref} nog niet betaald is. Misschien is het erbij ingeschoten?`,
           "",
           itemsText(order),
           "",
@@ -270,9 +239,9 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
 
     case "betaald":
       return {
-        subject: `${testPrefix(order)}Betaling ontvangen voor ${ref}`,
+        subject: `${testPrefix(order)}Bedankt voor je bestelling ${ref}`,
         html: layout(
-          "Betaling ontvangen",
+          "Bedankt voor je bestelling",
           p(`Hoi ${name},`) +
             p(
               `Je betaling van ${formatPrice(order.total_cents)} is binnen, dank je wel! Ik ga je bestelling inpakken. Zodra hij onderweg is, krijg je nog een mail.`,
@@ -341,7 +310,7 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
           "Geannuleerd",
           p(`Hoi ${name},`) +
             p(
-              `Je bestelling ${ref} is geannuleerd, omdat er geen betaling is binnengekomen. Je hoeft niets meer te doen.`,
+              `Je bestelling ${ref} is geannuleerd, omdat de betaling niet is afgerond. Je hoeft niets meer te doen.`,
             ) +
             p(
               `Wil je toch nog bestellen? Dat kan altijd op <a href="${escapeHtml(ctx.siteUrl)}" style="color:${ORANGE};">anetkruiden.nl</a>. Heb je wel betaald? Beantwoord dan deze mail, dan zoek ik het uit.`,
@@ -352,7 +321,7 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
         text: [
           `Hoi ${order.first_name},`,
           "",
-          `Je bestelling ${ref} is geannuleerd, omdat er geen betaling is binnengekomen. Je hoeft niets meer te doen.`,
+          `Je bestelling ${ref} is geannuleerd, omdat de betaling niet is afgerond. Je hoeft niets meer te doen.`,
           "",
           `Wil je toch nog bestellen? Dat kan altijd op ${ctx.siteUrl}. Heb je wel betaald? Beantwoord dan deze mail.`,
           "",
@@ -375,7 +344,7 @@ export function buildMail(kind: MailKind, order: MailOrder, ctx: MailContext): M
         html: layout(
           "Nieuwe bestelling",
           p(
-            `Er is een nieuwe bestelling binnen van ${escapeHtml(order.first_name)} ${escapeHtml(order.last_name)}.`,
+            `Er is een nieuwe, betaalde bestelling binnen van ${escapeHtml(order.first_name)} ${escapeHtml(order.last_name)}.`,
           ) +
             itemsTable(order) +
             p(details.map(escapeHtml).join("<br>")) +

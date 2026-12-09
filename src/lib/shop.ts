@@ -10,11 +10,6 @@ export type ShopSettings = {
   ordering_enabled: boolean;
   shipping_cents: number;
   free_shipping_from_cents: number | null;
-  iban: string | null;
-  account_name: string | null;
-  /** Eén Tikkie met open bedrag voor alle bestellingen. */
-  tikkie_url: string | null;
-  tikkie_valid_until: string | null;
   /** Dagen tot een herinnering en tot automatisch annuleren van een onbetaalde bestelling (leeg = nooit). */
   unpaid_reminder_days: number | null;
   unpaid_cancel_days: number | null;
@@ -26,10 +21,6 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   ordering_enabled: false,
   shipping_cents: 0,
   free_shipping_from_cents: null,
-  iban: null,
-  account_name: null,
-  tikkie_url: null,
-  tikkie_valid_until: null,
   unpaid_reminder_days: null,
   unpaid_cancel_days: null,
   turnstile_site_key: null,
@@ -41,7 +32,7 @@ export async function fetchShopSettings(): Promise<ShopSettings> {
   const { data, error } = await supabase
     .from("anet_settings")
     .select(
-      "ordering_enabled, shipping_cents, free_shipping_from_cents, iban, account_name, tikkie_url, tikkie_valid_until, unpaid_reminder_days, unpaid_cancel_days, turnstile_site_key",
+      "ordering_enabled, shipping_cents, free_shipping_from_cents, unpaid_reminder_days, unpaid_cancel_days, turnstile_site_key",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -76,45 +67,6 @@ export function shippingFor(
   return settings.shipping_cents;
 }
 
-/** Betalingskenmerk dat de klant bij een overboeking invult. */
-export function paymentReference(orderNumber: number) {
-  return `ANET-${orderNumber}`;
-}
-
-/** "NL91ABNA0417164300" → "NL91 ABNA 0417 1643 00" */
-export function formatIban(iban: string) {
-  return iban
-    .replace(/\s+/g, "")
-    .toUpperCase()
-    .replace(/(.{4})/g, "$1 ")
-    .trim();
-}
-
-/** Datum als "2026-12-31" in Nederlandse tijd. */
-export function todayInNl(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam" }).format(now);
-}
-
-export type TikkieState = "missing" | "ok" | "soon" | "expired";
-
-/** Staat van de Tikkie: ontbreekt, geldig, verloopt binnen `soonDays` dagen, of verlopen. */
-export function tikkieState(
-  settings: Pick<ShopSettings, "tikkie_url" | "tikkie_valid_until">,
-  today = todayInNl(),
-  soonDays = 7,
-): TikkieState {
-  if (!settings.tikkie_url) return "missing";
-  const until = settings.tikkie_valid_until;
-  if (!until) return "ok";
-  if (until < today) return "expired";
-  const days = (Date.parse(until) - Date.parse(today)) / 86_400_000;
-  return days <= soonDays ? "soon" : "ok";
-}
-
-export function isTikkieUrl(url: string) {
-  return /^https:\/\/([a-z0-9-]+\.)*tikkie\.me\//i.test(url.trim());
-}
-
 /* ──────────────────────────── Bestellen en betalen ──────────────────────────── */
 
 export type CheckoutCustomer = {
@@ -129,8 +81,6 @@ export type CheckoutCustomer = {
   city: string;
   customer_note?: string | undefined;
   newsletter_opt_in?: boolean;
-  /** Naam op de bankrekening, alleen als die anders is dan de naam van de klant. */
-  payer_name?: string | undefined;
 };
 
 /**
@@ -190,14 +140,10 @@ export type PaymentInfo = {
   total_cents: number;
   created_at: string;
   items: { name: string; quantity: number; unit_price_cents: number }[];
-  payer_name: string | null;
-  tikkie_url: string | null;
-  iban: string | null;
-  account_name: string | null;
+  payment_provider: string | null;
+  is_test: boolean;
   /** Uiterste betaaldatum (daarna wordt de bestelling automatisch geannuleerd). */
   pay_before?: string | null;
-  /** Bij Mollie verbergt de bestelpagina de oude handmatige betaalinstructies. */
-  payment_provider: string | null;
 };
 
 export async function fetchPaymentInfo(token: string): Promise<PaymentInfo | null> {
@@ -206,27 +152,61 @@ export async function fetchPaymentInfo(token: string): Promise<PaymentInfo | nul
   if (!supabase) return null;
   const { data, error } = await supabase.rpc("anet_order_payment_info", { token });
   if (error) throw error;
-  const info = (data as Omit<PaymentInfo, "payment_provider"> | null) ?? null;
-  if (!info) return null;
+  return (data as PaymentInfo | null) ?? null;
+}
 
-  // De bestaande publieke RPC blijft ongewijzigd; de bestel-functie levert alleen de provider.
-  // Ondersteunt een oudere functieversie dit nog niet, dan blijft de oude weergave werken.
-  let paymentProvider: string | null = null;
-  try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/anet-bestellen`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "mollie-order-info", token }),
-    });
-    if (res.ok) {
-      const providerData = (await res.json()) as { payment_provider?: unknown };
-      paymentProvider =
-        typeof providerData.payment_provider === "string" ? providerData.payment_provider : null;
-    }
-  } catch {
-    // De betaalgegevens uit de RPC blijven beschikbaar als de provider niet kan worden geladen.
+async function paymentAction(body: Record<string, unknown>) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/anet-bestellen`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as PaymentReply | null;
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.error === "string" ? data.error : "Betalen kan op dit moment niet.",
+    );
   }
-  return { ...info, payment_provider: paymentProvider };
+  return data ?? {};
+}
+
+type PaymentReply = {
+  error?: unknown;
+  checkoutUrl?: unknown;
+  paid?: unknown;
+  orderStatus?: unknown;
+  paymentStatus?: unknown;
+};
+
+/**
+ * Start (of hervat) de Mollie-betaling van een open bestelling. Het bedrag bepaalt de server
+ * uit de bestelling. Geeft de link naar de betaalpagina van Mollie, of `paid` als het al gelukt is.
+ */
+export async function startPayment(
+  token: string,
+  lang: "nl" | "en",
+): Promise<{ checkoutUrl: string | null; paid: boolean }> {
+  const data = await paymentAction({
+    action: "betalen",
+    token,
+    origin: window.location.origin,
+    lang,
+  });
+  return {
+    checkoutUrl: typeof data.checkoutUrl === "string" ? data.checkoutUrl : null,
+    paid: data.paid === true,
+  };
+}
+
+/** Laat de server de betaalstatus bij Mollie ophalen (na terugkeer, als de melding van Mollie nog niet binnen is). */
+export async function refreshPaymentStatus(
+  token: string,
+): Promise<{ orderStatus: string | null; paymentStatus: string | null }> {
+  const data = await paymentAction({ action: "status", token });
+  return {
+    orderStatus: typeof data.orderStatus === "string" ? data.orderStatus : null,
+    paymentStatus: typeof data.paymentStatus === "string" ? data.paymentStatus : null,
+  };
 }
 
 /** Leesbare foutmelding voor de klant (de database geeft al Nederlandse meldingen). */
