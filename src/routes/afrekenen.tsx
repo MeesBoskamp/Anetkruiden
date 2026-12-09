@@ -1,16 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { ProductMedia } from "@/components/site/ProductMedia";
 import { Turnstile, type TurnstileHandle } from "@/components/site/Turnstile";
-import { createMollieCheckout } from "@/lib/checkout.functions";
 import { findProduct, useCatalog } from "@/lib/catalog";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/format";
 import { useLang, useTr } from "@/lib/i18n";
-import { checkoutError, placeOrder, shippingFor, useShopSettings } from "@/lib/shop";
+import { checkoutError, placeOrder, shippingFor, startPayment, useShopSettings } from "@/lib/shop";
 
 export const Route = createFileRoute("/afrekenen")({
   // Winkelmand en instellingen staan in de browser.
@@ -35,13 +33,12 @@ const EMPTY = {
   postal_code: "",
   city: "",
   customer_note: "",
-  payer_name: "",
 };
 type Form = typeof EMPTY;
 
 function Afrekenen() {
   const tr = useTr();
-  const createCheckout = useServerFn(createMollieCheckout);
+  const navigate = useNavigate();
   const catalog = useCatalog();
   const cart = useCart();
   const { settings, loading } = useShopSettings();
@@ -71,21 +68,23 @@ function Afrekenen() {
           phone: form.phone || undefined,
           house_number_addition: form.house_number_addition || undefined,
           customer_note: form.customer_note || undefined,
-          payer_name: form.payer_name || undefined,
         },
         lines.map((l) => ({ product_id: l.product.id!, quantity: l.qty })),
         website,
         turnstileToken,
       );
-      const payment = await createCheckout({
-        data: { token, origin: window.location.origin },
-      });
-      return payment.checkoutUrl;
+      // De bestelling staat. Lukt het starten van de betaling niet, dan kan de klant het
+      // op de bestelpagina opnieuw proberen (zonder dubbele bestelling).
+      const checkoutUrl = await startPayment(token, lang)
+        .then((r) => r.checkoutUrl ?? null)
+        .catch(() => null);
+      return { token, checkoutUrl };
     },
-    onSuccess: (checkoutUrl) => {
+    onSuccess: ({ token, checkoutUrl }) => {
       cart.clear();
       cart.setOpen(false);
-      window.location.assign(checkoutUrl);
+      if (checkoutUrl) window.location.assign(checkoutUrl);
+      else void navigate({ to: "/bestelling/$token", params: { token } });
     },
     onError: (err) => {
       setError(checkoutError(err));
@@ -247,25 +246,6 @@ function Afrekenen() {
                 className={fieldClass}
               />
             </Input>
-            <Input
-              label={tr({
-                nl: "Betaal je vanaf een rekening op een andere naam? (optioneel)",
-                en: "Paying from an account in another name? (optional)",
-              })}
-            >
-              <input
-                maxLength={100}
-                value={form.payer_name}
-                onChange={set("payer_name")}
-                className={fieldClass}
-              />
-              <span className="block text-sm text-muted-foreground">
-                {tr({
-                  nl: "Vul dan de naam op die bankrekening in, dan herken ik je betaling.",
-                  en: "Then enter the name on that bank account so I can recognise your payment.",
-                })}
-              </span>
-            </Input>
             {/* Onzichtbaar veld tegen spambots. */}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
               <label>
@@ -318,8 +298,8 @@ function Afrekenen() {
           )}
           <p className="text-sm">
             {tr({
-              nl: "Je gaat nu naar de beveiligde testomgeving van Mollie. Daar kun je de beschikbare betaalmethoden gebruiken; er worden nog geen echte betalingen uitgevoerd.",
-              en: "You'll now go to Mollie's secure test environment. No real payments are taken yet.",
+              nl: "Na het bestellen ga je naar de beveiligde betaalpagina van Mollie. Daar betaal je met iDEAL of een andere betaalmethode.",
+              en: "After ordering you'll go to Mollie's secure payment page, where you can pay with iDEAL or another method.",
             })}
           </p>
           <label className="flex items-start gap-3 text-sm">
@@ -364,8 +344,8 @@ function Afrekenen() {
             className="btn btn-dark w-full disabled:cursor-not-allowed disabled:opacity-50"
           >
             {order.isPending
-              ? tr({ nl: "Mollie-checkout voorbereiden…", en: "Preparing Mollie Checkout…" })
-              : tr({ nl: "Bestellen en betalen met Mollie", en: "Order and pay with Mollie" })}
+              ? tr({ nl: "Bezig met bestellen…", en: "Placing your order…" })
+              : tr({ nl: "Bestellen en betalen", en: "Order and pay" })}
           </button>
         </aside>
       </form>

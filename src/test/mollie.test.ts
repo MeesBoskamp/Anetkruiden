@@ -1,18 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { mollieReturnOrigin, MOLLIE_TEST_MODE } from "@/lib/mollie";
 import {
-  MOLLIE_TEST_MODE as ORDER_TEST_MODE,
   isMolliePaymentId,
   mollieAmount,
   mollieAmountToCents,
+  mollieKeyMode,
+  mollieReturnOrigin,
   orderStatusForMollie,
+  paymentStillRunning,
 } from "../../supabase/functions/anet-bestellen/mollie";
 
-describe("Mollie testomgeving", () => {
-  it("activeert geen live betalingen", () => {
-    expect(MOLLIE_TEST_MODE).toBe(true);
-    expect(ORDER_TEST_MODE).toBe(true);
+describe("Mollie-koppeling", () => {
+  it("leidt test of live af uit de sleutel", () => {
+    expect(mollieKeyMode("test_abcdefghijklmnopqrstuvwxyz1234")).toBe("test");
+    expect(mollieKeyMode("live_abcdefghijklmnopqrstuvwxyz1234")).toBe("live");
+    expect(mollieKeyMode("")).toBeNull();
+    expect(mollieKeyMode("access_abcdefghijklmnopqrstuvwxyz")).toBeNull();
+    expect(mollieKeyMode(undefined)).toBeNull();
   });
 
   it("accepteert alleen echte winkel- en previewhosts voor de terugkeer", () => {
@@ -23,6 +27,12 @@ describe("Mollie testomgeving", () => {
     );
     expect(mollieReturnOrigin("javascript:alert(1)")).toBe("https://anetkruiden.nl");
     expect(mollieReturnOrigin("http://localhost:8080")).toBe("http://localhost:8080");
+    expect(mollieReturnOrigin("http://anetkruiden.nl")).toBe("https://anetkruiden.nl");
+    expect(mollieReturnOrigin(undefined)).toBe("https://anetkruiden.nl");
+    expect(mollieReturnOrigin("https://claude-test-anetkruiden.voorbeeld.workers.dev")).toBe(
+      "https://claude-test-anetkruiden.voorbeeld.workers.dev",
+    );
+    expect(mollieReturnOrigin("https://evil.workers.dev")).toBe("https://anetkruiden.nl");
   });
 
   it("valideert betaal-id's", () => {
@@ -54,9 +64,10 @@ describe("Mollie-status naar bestelstatus", () => {
   });
 
   it.each(["canceled", "expired", "failed"] as const)(
-    "annuleert een open bestelling bij %s",
+    "laat een open bestelling bij %s openstaan, zodat de klant opnieuw kan betalen",
     (status) => {
-      expect(orderStatusForMollie("aangemaakt", status)).toBe("geannuleerd");
+      expect(orderStatusForMollie("aangemaakt", status)).toBeNull();
+      expect(paymentStillRunning(status)).toBe(false);
     },
   );
 
@@ -64,6 +75,7 @@ describe("Mollie-status naar bestelstatus", () => {
     "laat een open bestelling bij %s ongewijzigd",
     (status) => {
       expect(orderStatusForMollie("aangemaakt", status)).toBeNull();
+      expect(paymentStillRunning(status)).toBe(true);
     },
   );
 

@@ -42,10 +42,9 @@ Deno.serve(async (req) => {
   const rows = (claimed ?? []) as OutboxRow[];
   if (rows.length === 0) return Response.json({ ok: true, sent: 0 });
 
-  const [{ data: shop }, { data: mail }, { data: tikkie }] = await Promise.all([
-    db.from("anet_settings").select("iban, account_name, unpaid_cancel_days").eq("id", 1).single(),
+  const [{ data: shop }, { data: mail }] = await Promise.all([
+    db.from("anet_settings").select("unpaid_cancel_days").eq("id", 1).single(),
     db.from("anet_mail_settings").select("*").eq("id", 1).single(),
-    db.rpc("anet_current_tikkie"),
   ]);
   if (!mail) {
     console.error("anet_mail_settings ontbreekt");
@@ -79,9 +78,6 @@ Deno.serve(async (req) => {
 
       const content = buildMail(row.kind, order as MailOrder, {
         siteUrl: mail.site_url,
-        iban: shop?.iban ?? null,
-        accountName: shop?.account_name ?? null,
-        tikkieUrl: order.status === "aangemaakt" ? ((tikkie as string | null) ?? null) : null,
         cancelDays: shop?.unpaid_cancel_days ?? null,
       });
 
