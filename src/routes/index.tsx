@@ -49,17 +49,26 @@ function Index() {
   return (
     <>
       {/* Hero */}
-      <section className="relative flex min-h-[92vh] items-end overflow-hidden bg-brand text-white">
+      {/* Achtergrond: naadloos lijnpatroon van bloemen uit de kruidentuin (kamille,
+          goudsbloem, korenbloem, lavendel), toon-op-toon in donker oranje. */}
+      <section
+        className="relative flex min-h-[560px] items-end overflow-hidden bg-brand text-white sm:min-h-[68vh]"
+        style={{
+          backgroundImage: "url(/images/patroon/bloemen.svg)",
+          backgroundSize: "560px 560px",
+        }}
+      >
         {/* Dunne witte kaderlijn, zoals op het etiket */}
         <div
           aria-hidden="true"
           className="absolute inset-x-3 bottom-3 top-[84px] border border-white/90 sm:inset-x-5 sm:bottom-5"
         />
-        <div className="relative mx-auto w-full max-w-[1600px] px-8 pb-24 sm:px-12">
-          <h1 className="display max-w-4xl text-6xl sm:text-8xl lg:text-9xl">
+        <div className="relative mx-auto w-full max-w-[1600px] px-8 pb-16 sm:px-12 sm:pb-20">
+          <p className="eyebrow mb-5">{tr({ nl: "Uit het Naardermeer", en: "From the Naardermeer" })}</p>
+          <h1 className="display max-w-4xl text-6xl sm:text-7xl lg:text-8xl">
             {tr({ nl: "Kruiden uit de natuur", en: "Herbs from nature" })}
           </h1>
-          <Link to="/shop" className="btn btn-light mt-10">
+          <Link to="/shop" className="btn btn-light mt-8">
             {tr({ nl: "Ontdek de producten", en: "Discover the products" })}
           </Link>
         </div>
