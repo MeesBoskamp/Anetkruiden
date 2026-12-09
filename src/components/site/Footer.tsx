@@ -100,6 +100,10 @@ export function Footer() {
           <p>
             © {year} <Brand />
           </p>
+          {/* nofollow: zoekmachines volgen de link niet; /beheer krijgt ook een noindex-header. */}
+          <Link to="/beheer" rel="nofollow" className="hover:text-white">
+            {tr({ nl: "Inloggen beheer", en: "Admin login" })}
+          </Link>
         </div>
       </div>
     </footer>
