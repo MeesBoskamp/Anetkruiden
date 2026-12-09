@@ -23,7 +23,7 @@ function Shop() {
     <div className="mx-auto max-w-[1600px] px-4 pb-8 pt-16 sm:px-6 sm:pt-24">
       <header className="mb-16 text-center">
         <h1 className="display text-6xl sm:text-8xl">
-          Shop <sup className="align-super text-2xl font-normal">{products.length}</sup>
+          Shop
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
           {tr({
