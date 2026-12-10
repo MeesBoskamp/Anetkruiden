@@ -1,21 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ExternalLink, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ChevronDown, ExternalLink, Eye, Settings2, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { ImageEditor, type ImageItem } from "@/components/admin/ImageEditor";
 import { ListEditor } from "@/components/admin/ListEditor";
+import { PreviewFrame } from "@/components/admin/PreviewFrame";
 import { DEFAULT_BAG_LABELS } from "@/components/site/BagAnimation";
 import {
-  AdminPage,
-  adminBtn,
-  ErrorNote,
-  Field,
-  inputClass,
-  Loading,
-  Panel,
-} from "@/components/admin/ui";
+  PRODUCT_SECTIONS,
+  ProductPageView,
+  type ProductSectionId,
+} from "@/components/site/ProductPageView";
+import { AdminPage, adminBtn, ErrorNote, Field, inputClass, Loading } from "@/components/admin/ui";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +29,7 @@ import {
   AlertDialogFooter,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Switch } from "@/components/ui/switch";
 import {
   centsToInput,
@@ -37,7 +42,8 @@ import {
   slugify,
   type ProductInput,
 } from "@/lib/admin/api";
-import type { DbProduct } from "@/lib/catalog";
+import type { Product } from "@/content/products";
+import { fromDb, useCatalog, type DbProduct } from "@/lib/catalog";
 
 export const Route = createFileRoute("/beheer/producten/$id")({
   component: ProductEditorPage,
@@ -220,6 +226,80 @@ function validate(f: Form): { errors: Errors; input?: Omit<ProductInput, "sort_o
   };
 }
 
+/** In welk blok van het bewerkpaneel een veld staat (voor foutmeldingen). */
+const FIELD_SECTION: Partial<Record<keyof Form, ProductSectionId | "advanced">> = {
+  name: "kop",
+  short_description: "kop",
+  price: "kop",
+  compare_at: "kop",
+  stock: "kop",
+  slug: "advanced",
+  weight_grams: "advanced",
+};
+
+/** Het formulier als productregel, zodat het voorbeeld dezelfde opmaak gebruikt als de website. */
+function toPreviewRow(f: Form, base: DbProduct | null): DbProduct {
+  const stock = Number(f.stock);
+  return {
+    id: base?.id ?? "nieuw",
+    slug: f.slug || "nieuw-product",
+    name: f.name.trim() || "Naam van het product",
+    short_description: f.short_description,
+    price_cents: parseEuro(f.price) ?? 0,
+    stock: f.stock.trim() !== "" && Number.isFinite(stock) ? stock : 1,
+    images: f.images,
+    sort_order: base?.sort_order ?? 0,
+    is_visible: f.is_visible,
+    is_example: f.is_example,
+    badge: opt(f.badge),
+    tagline: opt(f.tagline),
+    size: opt(f.size),
+    compare_at_price_cents: f.compare_at.trim() ? parseEuro(f.compare_at) : null,
+    story: f.story,
+    facts: f.facts,
+    contents: f.contents,
+    about_title: opt(f.about_title),
+    about_body: opt(f.about_body),
+    ingredients: opt(f.ingredients),
+    allergens: opt(f.allergens),
+    origin: opt(f.origin),
+    storage: opt(f.storage),
+    packaging: opt(f.packaging),
+    usage: f.usage,
+    tip: opt(f.tip),
+    faq: f.faq,
+    weight_grams: null,
+    seo_title: null,
+    seo_description: null,
+    animation: f.animation || null,
+    animation_labels: f.animation_labels.map((l) => l.text),
+    created_at: base?.created_at ?? "",
+    updated_at: base?.updated_at ?? "",
+  };
+}
+
+/** Of een blok leeg is en dus niet op de website komt. */
+function isEmptySection(p: Product, id: ProductSectionId): boolean {
+  switch (id) {
+    case "kenmerken":
+      return p.facts.length === 0;
+    case "verhaal":
+      return p.story.length === 0;
+    case "inhoud":
+      return !p.contents || p.contents.length === 0;
+    case "achtergrond":
+      return !p.about;
+    case "details":
+      return !p.ingredients && !p.allergens && !p.origin && !p.storage && !p.packaging;
+    case "gebruik":
+      return p.usage.length === 0 && !p.tip;
+    case "faq":
+      return p.faq.length === 0;
+    default:
+      return false;
+  }
+}
+
 function ProductEditorPage() {
   const { id } = Route.useParams();
   const isNew = id === "nieuw";
@@ -307,10 +387,18 @@ function ProductEditor({ product }: { product: DbProduct | null }) {
     setErrors(errors);
     if (!input) {
       toast.error("Nog niet alle verplichte velden zijn goed ingevuld.");
-      const first = Object.keys(errors)[0];
-      document
-        .getElementById(`f-${first}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      const first = Object.keys(errors)[0] as keyof Form;
+      const section = FIELD_SECTION[first];
+      setView("edit");
+      if (section === "advanced") setAdvancedOpen(true);
+      else if (section) setActive(section);
+      window.setTimeout(
+        () =>
+          document
+            .getElementById(`f-${first}`)
+            ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        100,
+      );
       return;
     }
     save.mutate(input);
@@ -348,21 +436,70 @@ function ProductEditor({ product }: { product: DbProduct | null }) {
       />
     );
 
+  const catalog = useCatalog();
+  const previewIndex = Math.max(
+    0,
+    catalog.findIndex((p) => p.slug === product?.slug),
+  );
+  const preview = useMemo(
+    () => fromDb(toPreviewRow(form, product), previewIndex),
+    [form, product, previewIndex],
+  );
+  const others = catalog.filter((p) => p.slug !== (product?.slug ?? form.slug));
+
+  const [active, setActive] = useState<ProductSectionId | "">("kop");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [view, setView] = useState<"edit" | "preview">("edit");
+  const previewRef = useRef<HTMLDivElement>(null);
+
+  function scrollPreviewTo(id: ProductSectionId) {
+    const box = previewRef.current;
+    const el = box?.querySelector(`[data-section="${id}"]`);
+    if (!box || !el) return;
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    box.scrollTo({ top: Math.max(0, top - 40), behavior: "smooth" });
+  }
+
+  /** Klik op een blok in het voorbeeld: open de bijbehorende velden. */
+  function selectFromPreview(id: ProductSectionId) {
+    setActive(id);
+    setView("edit");
+    // Na het openklappen naar de velden scrollen.
+    window.setTimeout(
+      () =>
+        document
+          .getElementById(`sec-${id}`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    );
+  }
+
+  /** Blok openklappen in het paneel: het voorbeeld scrolt mee. */
+  function openSection(value: string) {
+    setActive(value as ProductSectionId | "");
+    if (value) window.setTimeout(() => scrollPreviewTo(value as ProductSectionId), 50);
+  }
+
+  const sectionErrors = (id: ProductSectionId | "advanced") =>
+    (Object.keys(errors) as (keyof Form)[]).some((k) => errors[k] && FIELD_SECTION[k] === id);
+
   return (
     <form onSubmit={submit} noValidate>
-      <AdminPage
-        title={product ? product.name : "Nieuw product"}
-        description={
-          <>
-            Velden met <span className="text-brand-deep">*</span> zijn verplicht. Alle andere velden
-            zijn optioneel: wat je leeg laat, wordt op de website niet getoond.
-          </>
-        }
-        actions={
-          <>
-            <Link to="/beheer/producten" className={adminBtn.secondary}>
+      <div className="mx-auto max-w-[1800px] px-4 py-6 sm:px-6">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              to="/beheer/producten"
+              className={adminBtn.ghost}
+              aria-label="Terug naar producten"
+            >
               <ArrowLeft className="size-4" /> Producten
             </Link>
+            <h1 className="truncate text-3xl sm:text-4xl">
+              {product ? form.name || product.name : "Nieuw product"}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {product?.is_visible && (
               <a
                 href={`/producten/${product.slug}`}
@@ -370,322 +507,219 @@ function ProductEditor({ product }: { product: DbProduct | null }) {
                 rel="noreferrer"
                 className={adminBtn.secondary}
               >
-                <ExternalLink className="size-4" /> Bekijk
+                <ExternalLink className="size-4" /> Bekijk op de website
               </a>
             )}
-          </>
-        }
-      >
-        <div className="space-y-6">
-          <Panel title="Basis" description="De gegevens die elk product nodig heeft.">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Naam" htmlFor="f-name" required error={errors.name}>
-                {txt("name", { placeholder: "Bijv. Calendulazalf" })}
-              </Field>
-              <Field
-                label="Adres op de website"
-                htmlFor="f-slug"
-                required
-                error={errors.slug}
-                hint={`anetkruiden.nl/producten/${form.slug || "…"}`}
-              >
-                <input
-                  id="f-slug"
-                  value={form.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    set("slug", slugify(e.target.value));
-                  }}
-                  className={inputClass}
-                />
-              </Field>
-              <Field
-                label="Beschrijving"
-                htmlFor="f-short_description"
-                required
-                error={errors.short_description}
-                hint="Korte tekst bovenaan de productpagina en in zoekmachines (2 à 3 zinnen)."
-                className="sm:col-span-2"
-              >
-                {txt("short_description", { rows: 3 })}
-              </Field>
-              <Field label="Prijs (€)" htmlFor="f-price" required error={errors.price}>
-                {txt("price", { placeholder: "14,95", inputMode: "decimal" })}
-              </Field>
-              <Field
-                label="Voorraad"
-                htmlFor="f-stock"
-                required
-                error={errors.stock}
-                hint="0 = uitverkocht"
-              >
-                {txt("stock", { type: "number", inputMode: "numeric" })}
-              </Field>
-            </div>
-            <div className="mt-6" id="f-images">
-              <Field
-                label="Foto's"
-                error={errors.images}
-                hint="De eerste foto is de hoofdfoto in de shop. Zonder foto toont de shop een tijdelijke illustratie."
-              >
-                <ImageEditor
-                  value={form.images}
-                  onChange={(v) => set("images", v)}
-                  invalid={!!errors.images}
-                />
-              </Field>
-            </div>
-          </Panel>
+          </div>
+        </header>
 
-          <Panel title="Weergave">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Toggle
-                label="Zichtbaar op de website"
-                hint="Uit = verborgen voor bezoekers, maar bewaard in het beheer."
-                checked={form.is_visible}
-                onChange={(v) => set("is_visible", v)}
-              />
-              <Toggle
-                label="Label “Voorbeeldproduct”"
-                hint="Voor producten met tijdelijke teksten of prijzen."
-                checked={form.is_example}
-                onChange={(v) => set("is_example", v)}
-              />
-              <Field
-                label="Eigen label"
-                htmlFor="f-badge"
-                hint="Bijv. Nieuw, Beperkte oplage of Seizoensproduct."
-              >
-                {txt("badge")}
-              </Field>
-              <Field
-                label="Van-prijs (€)"
-                htmlFor="f-compare_at"
-                error={errors.compare_at}
-                hint="Doorgestreept naast de prijs, voor een aanbieding."
-              >
-                {txt("compare_at", { inputMode: "decimal" })}
-              </Field>
-            </div>
-          </Panel>
-
-          <Panel
-            title="Presentatie"
-            description="De opbouw van de productpagina, van boven naar beneden."
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Ondertitel" htmlFor="f-tagline" hint="Eén regel onder de naam.">
-                {txt("tagline")}
-              </Field>
-              <Field
-                label="Inhoud of formaat"
-                htmlFor="f-size"
-                hint="Naast de prijs, bijv. 10 g of 100 ml."
-              >
-                {txt("size")}
-              </Field>
-            </div>
-            <Section
-              title="Animatie bovenaan"
-              hint="Een draaiende kraftzak met venster en de knop “Ingrediënten”. De foto's komen dan onder de animatie."
+        {/* Op telefoon: wisselen tussen bewerken en voorbeeld. */}
+        <div className="mb-4 grid grid-cols-2 border border-ink lg:hidden" role="tablist">
+          {(
+            [
+              ["edit", "Bewerken"],
+              ["preview", "Voorbeeld"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={`py-2 text-sm font-semibold ${view === v ? "bg-ink text-white" : ""}`}
             >
-              <div className="grid gap-3">
-                <select
-                  aria-label="Animatie"
-                  value={form.animation}
-                  onChange={(e) => {
-                    const v = e.target.value as Form["animation"];
-                    set("animation", v);
-                    if (v && form.animation_labels.length === 0)
-                      set(
-                        "animation_labels",
-                        DEFAULT_BAG_LABELS[v].map((text) => ({ text })),
-                      );
-                  }}
-                  className={inputClass}
-                >
-                  <option value="">Geen animatie (alleen foto's)</option>
-                  <option value="kamille">Kraftzak met kamille</option>
-                </select>
-                {form.animation && (
-                  <>
-                    <p className="text-xs text-muted-foreground">
-                      Teksten naast de zak na een klik op “Ingrediënten”. De eerste helft staat
-                      links, de rest rechts. Zet **sterretjes** om een woord voor vetgedrukt.
-                      Maximaal 6.
-                    </p>
-                    <ListEditor
-                      value={form.animation_labels}
-                      onChange={(v) => set("animation_labels", v)}
-                      columns={[{ key: "text", label: "Tekst", placeholder: "Hele bloemhoofdjes" }]}
-                      empty={{ text: "" }}
-                      addLabel="Tekst toevoegen"
-                      max={6}
-                    />
-                  </>
-                )}
-              </div>
-            </Section>
-            <Section
-              title="Kenmerken"
-              hint="Blokjes onder de foto, bijv. Inhoud: 6 onderdelen. Maximaal 4."
-            >
-              <ListEditor
-                value={form.facts}
-                onChange={(v) => set("facts", v)}
-                columns={[
-                  { key: "label", label: "Kenmerk", placeholder: "Herkomst", span: 2 },
-                  { key: "value", label: "Waarde", placeholder: "Naardermeer", span: 4 },
-                ]}
-                empty={{ label: "", value: "" }}
-                addLabel="Kenmerk toevoegen"
-                max={4}
-              />
-            </Section>
-            <Section
-              title="Het verhaal van dit product"
-              hint="Laat een lege regel tussen alinea's."
-            >
-              {txt("story", { rows: 5 })}
-            </Section>
-            <Section title="Inhoud van het pakket" hint="Wat er precies in zit, met hoeveelheid.">
-              <ListEditor
-                value={form.contents}
-                onChange={(v) => set("contents", v)}
-                columns={[
-                  { key: "amount", label: "Hoeveelheid", placeholder: "100 ml", span: 2 },
-                  { key: "item", label: "Onderdeel", placeholder: "amandelolie", span: 4 },
-                ]}
-                empty={{ amount: "", item: "" }}
-                addLabel="Onderdeel toevoegen"
-              />
-            </Section>
-            <Section
-              title="Achtergrond (donker blok)"
-              hint="Bijv. “Over calendula”. Let op: geen medische claims."
-            >
-              <div className="grid gap-3">
-                <input
-                  aria-label="Titel achtergrond"
-                  placeholder="Titel, bijv. Over calendula"
-                  value={form.about_title}
-                  onChange={(e) => set("about_title", e.target.value)}
-                  className={inputClass}
-                />
-                <textarea
-                  aria-label="Tekst achtergrond"
-                  rows={4}
-                  value={form.about_body}
-                  onChange={(e) => set("about_body", e.target.value)}
-                  className={inputClass}
-                />
-              </div>
-            </Section>
-          </Panel>
-
-          <Panel title="Ingrediënten en herkomst">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Ingrediënten" htmlFor="f-ingredients">
-                {txt("ingredients", { rows: 3 })}
-              </Field>
-              <Field label="Allergenen" htmlFor="f-allergens">
-                {txt("allergens", { rows: 3 })}
-              </Field>
-              <Field label="Herkomst" htmlFor="f-origin">
-                {txt("origin", { rows: 2 })}
-              </Field>
-              <Field label="Bewaren" htmlFor="f-storage">
-                {txt("storage", { rows: 2 })}
-              </Field>
-              <Field
-                label="Verpakking"
-                htmlFor="f-packaging"
-                hint="Bijv. papieren zakje of glazen potje."
-              >
-                {txt("packaging")}
-              </Field>
-            </div>
-          </Panel>
-
-          <Panel title="Zo gebruik je het">
-            <ListEditor
-              value={form.usage}
-              onChange={(v) => set("usage", v)}
-              columns={[
-                { key: "title", label: "Titel", placeholder: "In de saus" },
-                { key: "body", label: "Uitleg", multiline: true },
-              ]}
-              empty={{ title: "", body: "" }}
-              addLabel="Gebruikstip toevoegen"
-            />
-            <Section title="Tip (zwart blok)">{txt("tip", { rows: 2 })}</Section>
-          </Panel>
-
-          <Panel title="Veelgestelde vragen">
-            <ListEditor
-              value={form.faq}
-              onChange={(v) => set("faq", v)}
-              columns={[
-                { key: "q", label: "Vraag" },
-                { key: "a", label: "Antwoord", multiline: true },
-              ]}
-              empty={{ q: "", a: "" }}
-              addLabel="Vraag toevoegen"
-            />
-          </Panel>
-
-          <Panel title="Intern en zoekmachines" description="Niet zichtbaar op de pagina zelf.">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                label="Verzendgewicht (gram)"
-                htmlFor="f-weight_grams"
-                error={errors.weight_grams}
-                hint="Inclusief verpakking; handig voor de verzendkosten."
-              >
-                {txt("weight_grams", { type: "number", inputMode: "numeric" })}
-              </Field>
-              <Field
-                label="Titel in Google"
-                htmlFor="f-seo_title"
-                hint={`Leeg = “${form.name || "Naam"} | ANET”`}
-              >
-                {txt("seo_title")}
-              </Field>
-              <Field
-                label="Omschrijving in Google"
-                htmlFor="f-seo_description"
-                hint="Leeg = de beschrijving."
-                className="sm:col-span-2"
-              >
-                {txt("seo_description", { rows: 2 })}
-              </Field>
-            </div>
-          </Panel>
-
-          {product && (
-            <Panel
-              title="Product verwijderen"
-              description="Liever tijdelijk weg? Zet het product dan op verborgen. Oude bestellingen blijven bewaard."
-            >
-              <button
-                type="button"
-                className={adminBtn.danger}
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 className="size-4" /> Verwijderen
-              </button>
-            </Panel>
-          )}
+              {label}
+            </button>
+          ))}
         </div>
-      </AdminPage>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(400px,1fr)]">
+          {/* Voorbeeld van de productpagina */}
+          <div
+            className={`min-w-0 lg:sticky lg:top-20 ${view === "preview" ? "" : "hidden lg:block"}`}
+          >
+            <p className="mb-2 text-sm text-muted-foreground">
+              <Eye className="mr-1 inline size-4 align-[-3px]" />
+              Zo ziet de productpagina eruit. Klik op een blok om het te bewerken; lege blokken
+              (stippellijn) staan niet op de website.
+            </p>
+            <div
+              ref={previewRef}
+              className="border border-border bg-paper lg:h-[calc(100dvh-11rem)] lg:overflow-y-auto"
+            >
+              <PreviewFrame>
+                <ProductPageView
+                  product={preview}
+                  others={others}
+                  edit={{ active: active || null, onSelect: selectFromPreview }}
+                />
+              </PreviewFrame>
+            </div>
+          </div>
+
+          {/* Bewerkpaneel */}
+          <div className={`min-w-0 space-y-4 pb-8 ${view === "edit" ? "" : "hidden lg:block"}`}>
+            <Toggle
+              label="Zichtbaar op de website"
+              hint="Uit = verborgen voor bezoekers, maar bewaard in het beheer."
+              checked={form.is_visible}
+              onChange={(v) => set("is_visible", v)}
+            />
+
+            <Accordion
+              type="single"
+              collapsible
+              value={active}
+              onValueChange={openSection}
+              className="border border-border bg-card"
+            >
+              {PRODUCT_SECTIONS.map((s, i) => {
+                const empty = isEmptySection(preview, s.id);
+                const hasError = sectionErrors(s.id);
+                return (
+                  <AccordionItem
+                    key={s.id}
+                    value={s.id}
+                    id={`sec-${s.id}`}
+                    className="scroll-mt-24 border-border last:border-b-0"
+                  >
+                    <AccordionTrigger className="px-5 text-base font-semibold hover:no-underline data-[state=open]:bg-cream/60">
+                      <span className="flex flex-1 items-center gap-3">
+                        <span className="w-5 text-sm text-muted-foreground">{i + 1}</span>
+                        <span>{s.label}</span>
+                        {hasError && (
+                          <span className="text-xs font-semibold text-destructive">controleer</span>
+                        )}
+                        {empty && !hasError && (
+                          <span className="ml-auto mr-2 text-xs font-normal text-muted-foreground">
+                            leeg
+                          </span>
+                        )}
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-5 px-5 pt-4">
+                      {renderSection(s.id)}
+                    </AccordionContent>
+                  </AccordionItem>
+                );
+              })}
+            </Accordion>
+
+            <Collapsible
+              open={advancedOpen}
+              onOpenChange={setAdvancedOpen}
+              className="border border-border bg-card"
+            >
+              <CollapsibleTrigger className="flex w-full items-center justify-between px-5 py-4 text-left">
+                <span>
+                  <span className="flex items-center gap-2 text-base font-semibold">
+                    <Settings2 className="size-4" /> Geavanceerd
+                    {sectionErrors("advanced") && (
+                      <span className="text-xs font-semibold text-destructive">controleer</span>
+                    )}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Webadres, verzendgewicht, Google en verwijderen. Niet zichtbaar op de pagina.
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`size-4 shrink-0 transition-transform ${advancedOpen ? "rotate-180" : ""}`}
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-5 border-t border-border px-5 py-5">
+                <Field
+                  label="Adres op de website"
+                  htmlFor="f-slug"
+                  required
+                  error={errors.slug}
+                  hint={`anetkruiden.nl/producten/${form.slug || "…"}${product ? ". Let op: oude links werken niet meer als je dit wijzigt." : ""}`}
+                >
+                  <input
+                    id="f-slug"
+                    value={form.slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      set("slug", slugify(e.target.value));
+                    }}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field
+                  label="Verzendgewicht (gram)"
+                  htmlFor="f-weight_grams"
+                  error={errors.weight_grams}
+                  hint="Inclusief verpakking; handig voor de verzendkosten."
+                >
+                  {txt("weight_grams", { type: "number", inputMode: "numeric" })}
+                </Field>
+                <div className="space-y-4 border-t border-border pt-5">
+                  <div>
+                    <p className="text-sm font-semibold">
+                      Zo kan het product in Google verschijnen
+                    </p>
+                    <div className="mt-2 border border-border bg-white p-4">
+                      <p className="truncate text-xs text-muted-foreground">
+                        anetkruiden.nl › producten › {form.slug || "…"}
+                      </p>
+                      <p className="truncate text-lg text-[#1a0dab]">
+                        {form.seo_title.trim() || `${form.name || "Naam"} | ANET`}
+                      </p>
+                      <p className="line-clamp-2 text-sm text-muted-foreground">
+                        {form.seo_description.trim() ||
+                          form.short_description.trim() ||
+                          "De beschrijving van het product."}
+                      </p>
+                    </div>
+                  </div>
+                  <Field
+                    label="Titel in Google"
+                    htmlFor="f-seo_title"
+                    hint={`Leeg = “${form.name || "Naam"} | ANET”`}
+                  >
+                    {txt("seo_title")}
+                  </Field>
+                  <Field
+                    label="Omschrijving in Google"
+                    htmlFor="f-seo_description"
+                    hint="Leeg = de beschrijving bovenaan de pagina."
+                  >
+                    {txt("seo_description", { rows: 2 })}
+                  </Field>
+                </div>
+                {product && (
+                  <div className="border-t border-border pt-5">
+                    <p className="text-sm font-semibold">Product verwijderen</p>
+                    <p className="mb-3 text-xs text-muted-foreground">
+                      Liever tijdelijk weg? Zet het product dan op verborgen. Oude bestellingen
+                      blijven bewaard.
+                    </p>
+                    <button
+                      type="button"
+                      className={adminBtn.danger}
+                      onClick={() => setConfirmDelete(true)}
+                    >
+                      <Trash2 className="size-4" /> Verwijderen
+                    </button>
+                  </div>
+                )}
+              </CollapsibleContent>
+            </Collapsible>
+          </div>
+        </div>
+      </div>
 
       <div className="sticky bottom-0 z-20 border-t border-border bg-paper/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-end gap-3 px-4 py-3 sm:px-6">
-          {dirty && (
-            <span className="mr-auto text-sm text-muted-foreground">
-              Niet-opgeslagen wijzigingen
-            </span>
-          )}
+        <div className="mx-auto flex max-w-[1800px] items-center justify-end gap-3 px-4 py-3 sm:px-6">
+          <span className="mr-auto text-sm text-muted-foreground">
+            {dirty ? (
+              "Niet-opgeslagen wijzigingen"
+            ) : (
+              <span className="hidden sm:inline">
+                Velden met * zijn verplicht. Wat je leeg laat, staat niet op de website.
+              </span>
+            )}
+          </span>
           <Link to="/beheer/producten" className={adminBtn.secondary}>
             Annuleren
           </Link>
@@ -715,16 +749,251 @@ function ProductEditor({ product }: { product: DbProduct | null }) {
       </AlertDialog>
     </form>
   );
-}
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="mt-6 border-t border-border pt-5">
-      <p className="text-sm font-semibold">{title}</p>
-      {hint && <p className="mb-3 text-xs text-muted-foreground">{hint}</p>}
-      <div className={hint ? "" : "mt-3"}>{children}</div>
-    </div>
-  );
+  function renderSection(id: ProductSectionId): ReactNode {
+    switch (id) {
+      case "media":
+        return (
+          <>
+            <Field
+              label="Foto's"
+              hint="De eerste foto is de hoofdfoto, ook in de shop. Zonder foto toont de shop een tijdelijke illustratie."
+            >
+              <ImageEditor value={form.images} onChange={(v) => set("images", v)} />
+            </Field>
+            <Field
+              label="Animatie bovenaan"
+              htmlFor="f-animation"
+              hint="Een draaiende kraftzak met venster en de knop “Ingrediënten”. De foto's komen dan onder de animatie."
+            >
+              <select
+                id="f-animation"
+                value={form.animation}
+                onChange={(e) => {
+                  const v = e.target.value as Form["animation"];
+                  set("animation", v);
+                  if (v && form.animation_labels.length === 0)
+                    set(
+                      "animation_labels",
+                      DEFAULT_BAG_LABELS[v].map((text) => ({ text })),
+                    );
+                }}
+                className={inputClass}
+              >
+                <option value="">Geen animatie (alleen foto's)</option>
+                <option value="kamille">Kraftzak met kamille</option>
+              </select>
+            </Field>
+            {form.animation && (
+              <div>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Teksten naast de zak na een klik op “Ingrediënten”. De eerste helft staat links,
+                  de rest rechts. Zet **sterretjes** om een woord voor vetgedrukt. Maximaal 6.
+                </p>
+                <ListEditor
+                  value={form.animation_labels}
+                  onChange={(v) => set("animation_labels", v)}
+                  columns={[{ key: "text", label: "Tekst", placeholder: "Hele bloemhoofdjes" }]}
+                  empty={{ text: "" }}
+                  addLabel="Tekst toevoegen"
+                  max={6}
+                />
+              </div>
+            )}
+          </>
+        );
+      case "kop":
+        return (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field
+              label="Naam"
+              htmlFor="f-name"
+              required
+              error={errors.name}
+              hint="De grote titel."
+              className="sm:col-span-2"
+            >
+              {txt("name", { placeholder: "Bijv. Calendulazalf" })}
+            </Field>
+            <Field
+              label="Ondertitel"
+              htmlFor="f-tagline"
+              hint="Eén regel onder de naam."
+              className="sm:col-span-2"
+            >
+              {txt("tagline")}
+            </Field>
+            <Field
+              label="Beschrijving"
+              htmlFor="f-short_description"
+              required
+              error={errors.short_description}
+              hint="Korte tekst onder de naam, ook in de shop en in Google (2 à 3 zinnen)."
+              className="sm:col-span-2"
+            >
+              {txt("short_description", { rows: 3 })}
+            </Field>
+            <Field label="Prijs (€)" htmlFor="f-price" required error={errors.price}>
+              {txt("price", { placeholder: "14,95", inputMode: "decimal" })}
+            </Field>
+            <Field
+              label="Van-prijs (€)"
+              htmlFor="f-compare_at"
+              error={errors.compare_at}
+              hint="Doorgestreept vóór de prijs, voor een aanbieding."
+            >
+              {txt("compare_at", { inputMode: "decimal" })}
+            </Field>
+            <Field
+              label="Inhoud of formaat"
+              htmlFor="f-size"
+              hint="Naast de prijs, bijv. 10 g of 100 ml."
+            >
+              {txt("size")}
+            </Field>
+            <Field
+              label="Voorraad"
+              htmlFor="f-stock"
+              required
+              error={errors.stock}
+              hint="0 = label “Uitverkocht”"
+            >
+              {txt("stock", { type: "number", inputMode: "numeric" })}
+            </Field>
+            <Field
+              label="Eigen label"
+              htmlFor="f-badge"
+              hint="Gekleurd blokje boven de naam, bijv. Nieuw."
+            >
+              {txt("badge")}
+            </Field>
+            <div className="sm:col-span-2">
+              <Toggle
+                label="Label “Voorbeeldproduct”"
+                hint="Voor producten met tijdelijke teksten of prijzen."
+                checked={form.is_example}
+                onChange={(v) => set("is_example", v)}
+              />
+            </div>
+          </div>
+        );
+      case "kenmerken":
+        return (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Blokjes in een balk onder de foto's, bijv. Inhoud: 6 onderdelen. Maximaal 4.
+            </p>
+            <ListEditor
+              value={form.facts}
+              onChange={(v) => set("facts", v)}
+              columns={[
+                { key: "label", label: "Kenmerk", placeholder: "Herkomst", span: 2 },
+                { key: "value", label: "Waarde", placeholder: "Naardermeer", span: 4 },
+              ]}
+              empty={{ label: "", value: "" }}
+              addLabel="Kenmerk toevoegen"
+              max={4}
+            />
+          </>
+        );
+      case "verhaal":
+        return (
+          <Field label="Tekst" htmlFor="f-story" hint="Laat een lege regel tussen alinea's.">
+            {txt("story", { rows: 7 })}
+          </Field>
+        );
+      case "inhoud":
+        return (
+          <>
+            <p className="text-xs text-muted-foreground">Wat er precies in zit, met hoeveelheid.</p>
+            <ListEditor
+              value={form.contents}
+              onChange={(v) => set("contents", v)}
+              columns={[
+                { key: "amount", label: "Hoeveelheid", placeholder: "100 ml", span: 2 },
+                { key: "item", label: "Onderdeel", placeholder: "amandelolie", span: 4 },
+              ]}
+              empty={{ amount: "", item: "" }}
+              addLabel="Onderdeel toevoegen"
+            />
+          </>
+        );
+      case "achtergrond":
+        return (
+          <>
+            <Field label="Titel" htmlFor="f-about_title" hint={`Leeg = “Over ${form.name || "…"}”`}>
+              {txt("about_title", { placeholder: "Bijv. Over calendula" })}
+            </Field>
+            <Field
+              label="Tekst"
+              htmlFor="f-about_body"
+              hint="Zonder tekst wordt het blok niet getoond. Let op: geen medische claims."
+            >
+              {txt("about_body", { rows: 5 })}
+            </Field>
+          </>
+        );
+      case "details":
+        return (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Ingrediënten" htmlFor="f-ingredients">
+              {txt("ingredients", { rows: 3 })}
+            </Field>
+            <Field label="Allergenen" htmlFor="f-allergens">
+              {txt("allergens", { rows: 3 })}
+            </Field>
+            <Field label="Herkomst" htmlFor="f-origin">
+              {txt("origin", { rows: 2 })}
+            </Field>
+            <Field label="Bewaren" htmlFor="f-storage">
+              {txt("storage", { rows: 2 })}
+            </Field>
+            <Field
+              label="Verpakking"
+              htmlFor="f-packaging"
+              hint="Bijv. papieren zakje of glazen potje."
+              className="sm:col-span-2"
+            >
+              {txt("packaging")}
+            </Field>
+          </div>
+        );
+      case "gebruik":
+        return (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Elke gebruikstip is een wit blok; de tip komt als zwart blok erachter.
+            </p>
+            <ListEditor
+              value={form.usage}
+              onChange={(v) => set("usage", v)}
+              columns={[
+                { key: "title", label: "Titel", placeholder: "In de saus" },
+                { key: "body", label: "Uitleg", multiline: true },
+              ]}
+              empty={{ title: "", body: "" }}
+              addLabel="Gebruikstip toevoegen"
+            />
+            <Field label="Tip (zwart blok)" htmlFor="f-tip">
+              {txt("tip", { rows: 2 })}
+            </Field>
+          </>
+        );
+      case "faq":
+        return (
+          <ListEditor
+            value={form.faq}
+            onChange={(v) => set("faq", v)}
+            columns={[
+              { key: "q", label: "Vraag" },
+              { key: "a", label: "Antwoord", multiline: true },
+            ]}
+            empty={{ q: "", a: "" }}
+            addLabel="Vraag toevoegen"
+          />
+        );
+    }
+  }
 }
 
 function Toggle({
