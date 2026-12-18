@@ -162,3 +162,34 @@ export function buildSitemap(products: SitemapProduct[]): string {
   ].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls}\n</urlset>\n`;
 }
+
+/**
+ * Retourbeleid voor Google (Merchant listings), gelijk aan /verzending-en-retour:
+ * 14 dagen, alleen Nederland, terugsturen per post op kosten van de klant.
+ */
+export const returnPolicyJsonLd = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "NL",
+  returnPolicyCountry: "NL",
+  returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+  merchantReturnDays: 14,
+  returnMethod: "https://schema.org/ReturnByMail",
+  returnFees: "https://schema.org/ReturnShippingFees",
+  merchantReturnLink: absoluteUrl("/verzending-en-retour"),
+};
+
+/**
+ * Verzendgegevens voor één stuk van een product (Merchant listings): de verzendkosten die de
+ * klant bij afrekenen ziet als dit product alleen in de mand ligt. Alleen binnen Nederland.
+ */
+export function shippingDetailsJsonLd(shippingCents: number) {
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      value: (shippingCents / 100).toFixed(2),
+      currency: "EUR",
+    },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "NL" },
+  };
+}
